@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     minio_bucket: str = "regintel-documents"
     embedding_dim: int = 384
     embedding_provider: str = "local"
+    llm_provider: str = "local"
 
     @property
     def database_url(self) -> str:
