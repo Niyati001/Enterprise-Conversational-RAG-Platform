@@ -20,6 +20,8 @@ import {
   Target,
   Eye,
   EyeOff,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -29,32 +31,42 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-
-type FilterValue = "all" | "pending" | "confirmed" | "dismissed";
-type DiffViewMode = "side-by-side" | "unified";
 import {
+  createRegulatoryChange,
+  listRegulatoryChanges,
+  getRegulatoryChange,
+  analyzeImpact,
+  listImpactFindings,
+  reviewFinding,
+  getClauseDiff,
+  listAuditEvents,
   type RegulatoryChange,
   type AffectedClause,
   type ImpactedPolicy,
-  type AuditEntry,
+  type AuditEvent,
   type ImpactStatus,
   type ConfidenceLevel,
+  type ChangeStatus,
   type DiffLine,
-} from "@/lib/types";
-import {
-  demoRegulatoryChanges,
-  demoAuditEntries,
-  DEMO_DATASET_LABEL,
-  getAllAuditEntries,
-  getAuditEntriesForClause,
-} from "@/lib/demo-impact-data";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
+  type ClauseDiffResponse,
+  type ImpactAnalyzeRequest,
+} from "@/lib/api";
+
+type FilterValue = "all" | "pending" | "confirmed" | "dismissed";
+type DiffViewMode = "side-by-side" | "unified";
 
 const STATUS_COLORS: Record<ImpactStatus, { bg: string; text: string; border: string }> = {
   pending: { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30" },
   confirmed: { bg: "bg-emerald-500/15", text: "text-emerald-300", border: "border-emerald-500/30" },
   dismissed: { bg: "bg-rose-500/15", text: "text-rose-300", border: "border-rose-500/30" },
   "partially-dismissed": { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30" },
+};
+
+const CHANGE_STATUS_COLORS: Record<ChangeStatus, { bg: string; text: string; border: string }> = {
+  pending: { bg: "bg-amber-500/15", text: "text-amber-300", border: "border-amber-500/30" },
+  processing: { bg: "bg-indigo-500/15", text: "text-indigo-300", border: "border-indigo-500/30" },
+  completed: { bg: "bg-emerald-500/15", text: "text-emerald-300", border: "border-emerald-500/30" },
+  failed: { bg: "bg-rose-500/15", text: "text-rose-300", border: "border-rose-500/30" },
 };
 
 const CONFIDENCE_COLORS: Record<ConfidenceLevel, { bg: string; text: string; border: string }> = {
@@ -71,8 +83,8 @@ const FILTER_OPTIONS = [
 ];
 
 function computeDiff(oldText: string, newText: string): DiffLine[] {
-  const oldLines = oldText.split(". ").filter((l) => l.trim());
-  const newLines = newText.split(". ").filter((l) => l.trim());
+  const oldLines = oldText.split("\n").filter((l) => l.trim());
+  const newLines = newText.split("\n").filter((l) => l.trim());
   const maxLen = Math.max(oldLines.length, newLines.length);
   const diff: DiffLine[] = [];
 
@@ -81,14 +93,14 @@ function computeDiff(oldText: string, newText: string): DiffLine[] {
     const newLine = newLines[i]?.trim();
 
     if (oldLine && newLine && oldLine !== newLine) {
-      diff.push({ type: "removed", content: oldLine + (oldLine.endsWith(".") ? "" : "."), lineNumber: i + 1 });
-      diff.push({ type: "added", content: newLine + (newLine.endsWith(".") ? "" : "."), lineNumber: i + 1 });
+      diff.push({ type: "removed", content: oldLine, line_number: i + 1 });
+      diff.push({ type: "added", content: newLine, line_number: i + 1 });
     } else if (oldLine && !newLine) {
-      diff.push({ type: "removed", content: oldLine + (oldLine.endsWith(".") ? "" : "."), lineNumber: i + 1 });
+      diff.push({ type: "removed", content: oldLine, line_number: i + 1 });
     } else if (!oldLine && newLine) {
-      diff.push({ type: "added", content: newLine + (newLine.endsWith(".") ? "" : "."), lineNumber: i + 1 });
+      diff.push({ type: "added", content: newLine, line_number: i + 1 });
     } else if (oldLine && newLine) {
-      diff.push({ type: "unchanged", content: oldLine + (oldLine.endsWith(".") ? "" : "."), lineNumber: i + 1 });
+      diff.push({ type: "unchanged", content: oldLine, line_number: i + 1 });
     }
   }
   return diff;
@@ -118,104 +130,206 @@ interface ImpactReviewViewProps {
 }
 
 export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
-  const [selectedChangeId, setSelectedChangeId] = useState<string | null>(demoRegulatoryChanges[0]?.id || null);
+  // State for regulatory changes
+  const [regulatoryChanges, setRegulatoryChanges] = useState<RegulatoryChange[]>([]);
+  const [selectedChangeId, setSelectedChangeId] = useState<string | null>(null);
   const [selectedClauseId, setSelectedClauseId] = useState<string | null>(null);
   const [diffViewMode, setDiffViewMode] = useState<DiffViewMode>("side-by-side");
   const [clauseFilter, setClauseFilter] = useState<FilterValue>("all");
   const [showEvidence, setShowEvidence] = useState(false);
-  const [auditTimeline, setAuditTimeline] = useLocalStorage<AuditEntry[]>("regintel-audit-timeline", demoAuditEntries);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Audit timeline from API
+  const [auditTimeline, setAuditTimeline] = useState<AuditEvent[]>([]);
+
+  // Load regulatory changes on mount
+  useEffect(() => {
+    loadRegulatoryChanges();
+  }, [tenantId]);
+
+  // Load audit events when change or clause selection changes
+  useEffect(() => {
+    if (selectedChangeId) {
+      loadAuditEvents();
+    }
+  }, [selectedChangeId, selectedClauseId, tenantId]);
+
+  const loadRegulatoryChanges = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const response = await listRegulatoryChanges({ tenant_id: tenantId, page_size: 50 });
+      setRegulatoryChanges(response.items);
+      if (response.items.length > 0 && !selectedChangeId) {
+        setSelectedChangeId(response.items[0].id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load regulatory changes");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loadAuditEvents = async () => {
+    if (!selectedChangeId) return;
+    try {
+      const response = await listAuditEvents({
+        tenant_id: tenantId,
+        regulatory_change_id: selectedChangeId,
+        page_size: 100,
+      });
+      setAuditTimeline(response.items);
+    } catch (err) {
+      console.error("Failed to load audit events:", err);
+    }
+  };
 
   const selectedChange = useMemo(
-    () => demoRegulatoryChanges.find((c) => c.id === selectedChangeId),
-    [selectedChangeId]
+    () => regulatoryChanges.find((c) => c.id === selectedChangeId),
+    [regulatoryChanges, selectedChangeId]
   );
 
   const selectedClause = useMemo(
-    () => selectedChange?.affectedClauses.find((c) => c.id === selectedClauseId),
+    () => selectedChange?.affected_clauses.find((c) => c.id === selectedClauseId),
     [selectedChange, selectedClauseId]
   );
 
   const filteredClauses = useMemo(
     () =>
-      selectedChange?.affectedClauses.filter((cl) =>
+      selectedChange?.affected_clauses.filter((cl) =>
         clauseFilter === "all" ? true : cl.status === clauseFilter
       ) || [],
     [selectedChange, clauseFilter]
   );
 
   const relevantAuditEntries = useMemo(
-    () => (selectedClauseId ? getAuditEntriesForClause(selectedChangeId!, selectedClauseId) : getAllAuditEntries()),
-    [selectedChangeId, selectedClauseId]
+    () =>
+      auditTimeline.filter((entry) => {
+        if (!selectedClauseId) return true;
+        return entry.impact_finding_id && selectedClause?.impacted_policies.some((p) => p.id === entry.impact_finding_id);
+      }),
+    [auditTimeline, selectedChangeId, selectedClauseId, selectedClause]
   );
 
-  const handleConfirmImpact = useCallback(
-    (clauseId: string, policyId?: string) => {
-      const timestamp = new Date().toISOString();
-      const actor = "Current User";
+  const handleAnalyzeImpact = async () => {
+    if (!selectedChangeId) return;
+    try {
+      setIsAnalyzing(true);
+      setError(null);
+      const request: ImpactAnalyzeRequest = {
+        regulatory_change_id: selectedChangeId,
+        search_mode: "hybrid",
+        top_k: 20,
+        confidence_threshold: 0.5,
+        force_reanalyze: true,
+      };
+      await analyzeImpact(request, tenantId);
+      // Reload the change to get updated findings
+      const updatedChange = await getRegulatoryChange(tenantId, selectedChangeId);
+      setRegulatoryChanges((prev) =>
+        prev.map((c) => (c.id === selectedChangeId ? updatedChange : c))
+      );
+      // Reload audit events
+      await loadAuditEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Analysis failed");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
-      setAuditTimeline((prev) => [
-        {
-          id: `audit-${Date.now()}`,
-          timestamp,
-          actor,
-          action: policyId ? "confirmed" : "confirmed",
-          targetType: policyId ? "policy" : "clause",
-          targetId: policyId || clauseId,
-          targetRef: policyId
-            ? selectedClause?.impactedPolicies.find((p) => p.id === policyId)?.clausePath || policyId
-            : selectedClause?.clauseRef || clauseId,
-          details: policyId
-            ? `Confirmed policy impact: ${selectedClause?.impactedPolicies.find((p) => p.id === policyId)?.policyTitle}`
-            : `Confirmed clause impact: ${selectedClause?.clauseRef} — ${selectedClause?.clauseTitle}`,
-          versionFrom: selectedChange?.versionFrom,
-          versionTo: selectedChange?.versionTo,
-        },
-        ...prev,
-      ]);
+  const handleConfirmImpact = useCallback(
+    async (clauseId: string, policyId?: string) => {
+      try {
+        const findingId = policyId || clauseId;
+        const response = await reviewFinding(tenantId, findingId, {
+          action: "confirm",
+          actor_name: "Current User",
+        });
+        // Update local state
+        setRegulatoryChanges((prev) =>
+          prev.map((change) => ({
+            ...change,
+            affected_clauses: change.affected_clauses.map((clause) => {
+              if (clause.id !== clauseId) return clause;
+              return {
+                ...clause,
+                impacted_policies: clause.impacted_policies.map((policy) => {
+                  if (policy.id !== policyId) return policy;
+                  return { ...policy, status: "confirmed" as ImpactStatus };
+                }),
+                status: clause.impacted_policies.every((p) => p.id === policyId || p.status !== "pending")
+                  ? "confirmed"
+                  : clause.status,
+              };
+            }),
+          }))
+        );
+        await loadAuditEvents();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to confirm");
+      }
     },
-    [selectedChange, selectedClause, setAuditTimeline]
+    [tenantId]
   );
 
   const handleDismissImpact = useCallback(
-    (clauseId: string, policyId?: string) => {
-      const timestamp = new Date().toISOString();
-      const actor = "Current User";
-
-      setAuditTimeline((prev) => [
-        {
-          id: `audit-${Date.now()}`,
-          timestamp,
-          actor,
-          action: "dismissed",
-          targetType: policyId ? "policy" : "clause",
-          targetId: policyId || clauseId,
-          targetRef: policyId
-            ? selectedClause?.impactedPolicies.find((p) => p.id === policyId)?.clausePath || policyId
-            : selectedClause?.clauseRef || clauseId,
-          details: policyId
-            ? `Dismissed policy impact: ${selectedClause?.impactedPolicies.find((p) => p.id === policyId)?.policyTitle}`
-            : `Dismissed clause impact: ${selectedClause?.clauseRef} — ${selectedClause?.clauseTitle}`,
-          versionFrom: selectedChange?.versionFrom,
-          versionTo: selectedChange?.versionTo,
-        },
-        ...prev,
-      ]);
+    async (clauseId: string, policyId?: string) => {
+      try {
+        const findingId = policyId || clauseId;
+        const response = await reviewFinding(tenantId, findingId, {
+          action: "dismiss",
+          actor_name: "Current User",
+        });
+        // Update local state
+        setRegulatoryChanges((prev) =>
+          prev.map((change) => ({
+            ...change,
+            affected_clauses: change.affected_clauses.map((clause) => {
+              if (clause.id !== clauseId) return clause;
+              return {
+                ...clause,
+                impacted_policies: clause.impacted_policies.map((policy) => {
+                  if (policy.id !== policyId) return policy;
+                  return { ...policy, status: "dismissed" as ImpactStatus };
+                }),
+                status: clause.impacted_policies.every((p) => p.id === policyId || p.status !== "pending")
+                  ? "dismissed"
+                  : clause.status,
+              };
+            }),
+          }))
+        );
+        await loadAuditEvents();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to dismiss");
+      }
     },
-    [selectedChange, selectedClause, setAuditTimeline]
+    [tenantId]
   );
 
   const getClauseStatus = (clause: AffectedClause): ImpactStatus => {
     if (clause.status !== "pending") return clause.status;
-    const allPoliciesResolved = clause.impactedPolicies.every((p) => p.status !== "pending");
-    const anyConfirmed = clause.impactedPolicies.some((p) => p.status === "confirmed");
+    const allPoliciesResolved = clause.impacted_policies.every((p) => p.status !== "pending");
+    const anyConfirmed = clause.impacted_policies.some((p) => p.status === "confirmed");
     if (allPoliciesResolved) return anyConfirmed ? "confirmed" : "dismissed";
     return "pending";
   };
 
   const pendingCount = useMemo(
-    () => demoRegulatoryChanges.reduce((acc, c) => acc + c.affectedClauses.filter((cl) => cl.status === "pending").length, 0),
-    []
+    () => regulatoryChanges.reduce((acc, c) => acc + c.affected_clauses.filter((cl) => cl.status === "pending").length, 0),
+    [regulatoryChanges]
   );
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full w-full bg-zinc-950 items-center justify-center">
+        <Loader2 className="h-8 w-8 text-indigo-400 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full bg-zinc-950 overflow-hidden">
@@ -231,67 +345,87 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
             <GitCompare className="h-5 w-5 text-indigo-400" />
             <h2 className="font-semibold text-zinc-100">Regulatory Changes</h2>
           </div>
-          <Badge variant="info" size="sm" className="font-mono text-xs">
-            {demoRegulatoryChanges.length} items
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="info" size="sm" className="font-mono text-xs">
+              {regulatoryChanges.length} items
+            </Badge>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={loadRegulatoryChanges}
+              disabled={isLoading}
+              className="p-1"
+              aria-label="Refresh"
+            >
+              <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
+            </Button>
+          </div>
         </div>
 
-        <div className="px-3 py-2 border-b border-white/5">
-          <Badge variant="default" size="sm" className="font-mono text-xs ml-1">
-            {DEMO_DATASET_LABEL}
-          </Badge>
-        </div>
+        {error && (
+          <div className="mx-3 mt-2 mb-3 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+            {error}
+          </div>
+        )}
 
         <ScrollArea className="flex-1 overflow-y-auto pr-2">
           <div className="p-3 space-y-2">
-            {demoRegulatoryChanges.map((change) => (
-              <motion.button
-                key={change.id}
-                onClick={() => {
-                  setSelectedChangeId(change.id);
-                  setSelectedClauseId(change.affectedClauses[0]?.id || null);
-                }}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.2 }}
-                className={cn(
-                  "w-full text-left p-3 rounded-lg transition-all duration-200 border",
-                  "hover:bg-white/5 hover:border-white/10",
-                  selectedChangeId === change.id
-                    ? "bg-indigo-500/10 border-indigo-500/30 shadow-sm shadow-indigo-500/10"
-                    : "bg-zinc-900/50 border-white/5"
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                      <span className="font-mono text-xs text-zinc-400 truncate">{change.amendmentId}</span>
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded text-xs font-medium font-mono shrink-0",
-                          STATUS_COLORS[change.status]
-                        )}
-                      >
-                        {change.status.replace("-", " ")}
-                      </span>
+            {regulatoryChanges.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 text-zinc-500 px-4">
+                <FileText className="h-12 w-12 mb-3 opacity-50" />
+                <p className="text-zinc-400 text-center">No regulatory changes found</p>
+                <p className="text-xs text-zinc-500 mt-1">Create a change or run ingestion</p>
+              </div>
+            ) : (
+              regulatoryChanges.map((change) => (
+                <motion.button
+                  key={change.id}
+                  onClick={() => {
+                    setSelectedChangeId(change.id);
+                    setSelectedClauseId(change.affected_clauses[0]?.id || null);
+                  }}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className={cn(
+                    "w-full text-left p-3 rounded-lg transition-all duration-200 border",
+                    "hover:bg-white/5 hover:border-white/10",
+                    selectedChangeId === change.id
+                      ? "bg-indigo-500/10 border-indigo-500/30 shadow-sm shadow-indigo-500/10"
+                      : "bg-zinc-900/50 border-white/5"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                        <span className="font-mono text-xs text-zinc-400 truncate">{change.amendment_id}</span>
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded text-xs font-medium font-mono shrink-0",
+                            CHANGE_STATUS_COLORS[change.status]
+                          )}
+                        >
+                          {change.status.replace("-", " ")}
+                        </span>
+                      </div>
+                      <h3 className="font-medium text-zinc-100 truncate mb-1">{change.title}</h3>
+                      <p className="text-xs text-zinc-400 line-clamp-2">{change.description || "No description"}</p>
+                      <div className="flex items-center gap-3 mt-2 text-xs text-zinc-500">
+                        <span className="flex items-center gap-1">
+                          <FileText className="h-3 w-3" />
+                          {change.affected_clause_count} clauses
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          Eff. {new Date(change.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                      </div>
                     </div>
-                    <h3 className="font-medium text-zinc-100 truncate mb-1">{change.title}</h3>
-                    <p className="text-xs text-zinc-400 line-clamp-2">{change.description}</p>
-                    <div className="flex items-center gap-3 mt-2 text-xs text-zinc-500">
-                      <span className="flex items-center gap-1">
-                        <FileText className="h-3 w-3" />
-                        {change.affectedClauseCount} clauses
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        Eff. {new Date(change.effectiveDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                      </span>
-                    </div>
+                    <ChevronRight className={cn("h-4 w-4 text-zinc-500 flex-shrink-0", selectedChangeId === change.id && "rotate-90")} />
                   </div>
-                  <ChevronRight className={cn("h-4 w-4 text-zinc-500 flex-shrink-0", selectedChangeId === change.id && "rotate-90")} />
-                </div>
-              </motion.button>
-            ))}
+                </motion.button>
+              ))
+            )}
           </div>
         </ScrollArea>
 
@@ -320,10 +454,10 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                 </div>
                 <div>
                   <div className="flex items-center gap-2 text-xs text-zinc-400 mb-1">
-                    <span className="font-mono">{selectedChange.amendmentId}</span>
-                    <span className="px-2 py-0.5 bg-zinc-800 rounded">{selectedChange.versionFrom} → {selectedChange.versionTo}</span>
+                    <span className="font-mono">{selectedChange.amendment_id}</span>
+                    <span className="px-2 py-0.5 bg-zinc-800 rounded">{selectedChange.version_from} → {selectedChange.version_to}</span>
                     <span className="px-2 py-0.5 bg-zinc-800 rounded">
-                      Effective: {new Date(selectedChange.effectiveDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      Effective: {new Date(selectedChange.effective_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </span>
                   </div>
                   <h2 className="font-semibold text-zinc-100">{selectedChange.title}</h2>
@@ -337,6 +471,30 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                   placeholder="Filter clauses"
                   className="w-auto min-w-[140px]"
                 />
+                <Button
+                  variant={selectedChange.status === "completed" ? "primary" : "ghost"}
+                  size="sm"
+                  onClick={handleAnalyzeImpact}
+                  disabled={isAnalyzing || selectedChange.status === "processing"}
+                  className="gap-1"
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Analyzing...
+                    </>
+                  ) : selectedChange.status === "completed" ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Re-analyze
+                    </>
+                  ) : (
+                    <>
+                      <Search className="h-3.5 w-3.5" />
+                      Analyze Impact
+                    </>
+                  )}
+                </Button>
               </div>
             </div>
 
@@ -364,7 +522,7 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
               </div>
               <div className="flex items-center gap-2 text-xs text-zinc-400">
                 <span className="flex items-center gap-1 px-2 py-0.5 bg-zinc-800 rounded">
-                  {filteredClauses.length} of {selectedChange.affectedClauseCount} clauses
+                  {filteredClauses.length} of {selectedChange.affected_clause_count} clauses
                 </span>
               </div>
             </div>
@@ -380,7 +538,7 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                 ) : (
                   filteredClauses.map((clause, index) => {
                     const clauseStatus = getClauseStatus(clause);
-                    const diff = computeDiff(clause.oldText, clause.newText);
+                    const diff = computeDiff(clause.old_text, clause.new_text);
                     const isSelected = selectedClauseId === clause.id;
 
                     return (
@@ -413,21 +571,21 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                             <div
                               className={cn(
                                 "w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 font-mono text-xs font-medium",
-                                clause.changeType === "added"
+                                clause.change_type === "added"
                                   ? "bg-emerald-500/20 text-emerald-400"
-                                  : clause.changeType === "removed"
+                                  : clause.change_type === "removed"
                                   ? "bg-rose-500/20 text-rose-400"
                                   : "bg-amber-500/20 text-amber-400"
                               )}
                             >
-                              {clause.changeType === "added" && "+"}
-                              {clause.changeType === "removed" && "−"}
-                              {clause.changeType === "modified" && "≈"}
+                              {clause.change_type === "added" && "+"}
+                              {clause.change_type === "removed" && "−"}
+                              {clause.change_type === "modified" && "≈"}
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 text-sm">
-                                <span className="font-mono text-indigo-300 font-medium">{clause.clauseRef}</span>
-                                <span className="text-zinc-300 truncate block">{clause.clauseTitle}</span>
+                                <span className="font-mono text-indigo-300 font-medium">{clause.clause_ref}</span>
+                                <span className="text-zinc-300 truncate block">{clause.clause_title}</span>
                               </div>
                               <div className="flex items-center gap-2 text-xs text-zinc-500 mt-0.5 flex-wrap">
                                 <span
@@ -444,7 +602,7 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                                     CONFIDENCE_COLORS[clause.confidence]
                                   )}
                                 >
-                                  {clause.confidence.charAt(0).toUpperCase() + clause.confidence.slice(1)} ({Math.round(clause.confidenceScore * 100)}%)
+                                  {clause.confidence.charAt(0).toUpperCase() + clause.confidence.slice(1)} ({Math.round(clause.confidence_score * 100)}%)
                                 </span>
                               </div>
                             </div>
@@ -486,20 +644,20 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                                       <div className="border-r border-white/5 p-4">
                                         <div className="flex items-center gap-2 text-xs text-zinc-400 mb-3">
                                           <XCircle className="h-3.5 w-3.5 text-rose-400" />
-                                          <span className="font-mono font-medium">{selectedChange.versionFrom} (Previous)</span>
+                                          <span className="font-mono font-medium">{selectedChange.version_from} (Previous)</span>
                                         </div>
                                         <pre className="font-mono text-sm text-zinc-300 whitespace-pre-wrap leading-relaxed">
-                                          {clause.oldText}
+                                          {clause.old_text}
                                         </pre>
                                       </div>
                                       {/* New Version */}
                                       <div className="p-4">
                                         <div className="flex items-center gap-2 text-xs text-zinc-400 mb-3">
                                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                                          <span className="font-mono font-medium">{selectedChange.versionTo} (Amended)</span>
+                                          <span className="font-mono font-medium">{selectedChange.version_to} (Amended)</span>
                                         </div>
                                         <pre className="font-mono text-sm text-zinc-100 whitespace-pre-wrap leading-relaxed">
-                                          {clause.newText}
+                                          {clause.new_text}
                                         </pre>
                                       </div>
                                     </div>
@@ -534,16 +692,16 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                                 </div>
 
                                 {/* Impacted Internal Policy Clauses */}
-                                {clause.impactedPolicies.length > 0 && (
+                                {clause.impacted_policies.length > 0 && (
                                   <div className="space-y-3">
                                     <div className="flex items-center gap-2 text-sm font-medium text-zinc-300">
                                       <Target className="h-4 w-4 text-indigo-400" />
                                       <span>Impacted Internal Policy Clauses</span>
                                       <Badge variant="info" size="sm">
-                                        {clause.impactedPolicies.length}
+                                        {clause.impacted_policies.length}
                                       </Badge>
                                     </div>
-                                    {clause.impactedPolicies.map((policy, pIndex) => (
+                                    {clause.impacted_policies.map((policy, pIndex) => (
                                       <motion.div
                                         key={policy.id}
                                         initial={{ opacity: 0, x: -10 }}
@@ -554,9 +712,9 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                                         <div className="flex items-start justify-between gap-3 mb-2">
                                           <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2 text-sm mb-1">
-                                              <span className="font-medium text-zinc-100">{policy.policyTitle}</span>
+                                              <span className="font-medium text-zinc-100">{policy.policy_title}</span>
                                               <span className="font-mono text-xs text-zinc-400 px-2 py-0.5 bg-zinc-800 rounded">
-                                                {policy.clausePath}
+                                                {policy.clause_path}
                                               </span>
                                             </div>
                                             <p className="text-sm text-zinc-300 leading-relaxed">{policy.rationale}</p>
@@ -568,7 +726,7 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                                                 CONFIDENCE_COLORS[policy.confidence]
                                               )}
                                             >
-                                              {policy.confidence.charAt(0).toUpperCase() + policy.confidence.slice(1)} ({Math.round(policy.confidenceScore * 100)}%)
+                                              {policy.confidence.charAt(0).toUpperCase() + policy.confidence.slice(1)} ({Math.round(policy.confidence_score * 100)}%)
                                             </span>
                                             <div className="flex items-center gap-1">
                                               <Button
@@ -601,8 +759,8 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
                                               <span className="font-mono text-emerald-400">Checked against retrieved source</span>
                                             </div>
                                             <div className="bg-zinc-950 p-3 rounded border border-white/5 font-mono text-xs text-zinc-300 leading-relaxed">
-                                              Source excerpt for {policy.clausePath} retrieved from tenant-scoped index. Match confidence:{' '}
-                                              <span className="text-emerald-400">{Math.round(policy.confidenceScore * 100)}%</span>
+                                              Source excerpt for {policy.clause_path} retrieved from tenant-scoped index. Match confidence:{' '}
+                                              <span className="text-emerald-400">{Math.round(policy.confidence_score * 100)}%</span>
                                               .
                                             </div>
                                           </div>
@@ -622,6 +780,13 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
               </div>
             </ScrollArea>
           </>
+        )}
+        {!selectedChange && regulatoryChanges.length === 0 && (
+          <div className="flex-1 flex flex-col items-center justify-center text-zinc-500">
+            <FileText className="h-16 w-16 mb-4 opacity-50" />
+            <p className="text-zinc-400">No regulatory changes available</p>
+            <p className="text-xs text-zinc-500 mt-1">Create a regulatory change to begin impact review</p>
+          </div>
         )}
       </motion.div>
 
@@ -644,77 +809,77 @@ export function ImpactReviewView({ tenantId }: ImpactReviewViewProps) {
 
         <ScrollArea className="flex-1 overflow-y-auto pr-2">
           <div className="p-3 space-y-3">
-            {relevantAuditEntries.map((entry, index) => (
-              <motion.div
-                key={entry.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.02, duration: 0.15 }}
-                className="relative pl-8 pb-4"
-              >
-                {/* Timeline line */}
-                <div className="absolute left-3 top-0 bottom-0 w-0.5 bg-white/5" />
-                <div className="absolute left-1 top-1.5 w-3 h-3 rounded-full border-2 bg-zinc-950" style={{
-                  borderColor:
-                    entry.action === "confirmed"
-                      ? "#34D399"
-                      : entry.action === "dismissed"
-                      ? "#FB7185"
-                      : entry.action === "diff-generated"
-                      ? "#6366F1"
-                      : "#FBBF24",
-                }} />
-
-                <div className="bg-zinc-900/50 border border-white/5 rounded-lg p-3 hover:border-white/10 transition-colors">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "px-2 py-0.5 rounded text-xs font-medium font-mono",
-                          entry.action === "confirmed"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : entry.action === "dismissed"
-                            ? "bg-rose-500/20 text-rose-300"
-                            : entry.action === "diff-generated"
-                            ? "bg-indigo-500/20 text-indigo-300"
-                            : "bg-amber-500/20 text-amber-300"
-                        )}
-                      >
-                        {entry.action.replace("-", " ")}
-                      </span>
-                      {entry.targetType === "policy" && (
-                        <Badge variant="default" size="sm">
-                          Policy
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="text-xs text-zinc-500 whitespace-nowrap">{formatDate(entry.timestamp)}</span>
-                  </div>
-
-                  <div className="text-sm text-zinc-300 mb-2">
-                    <span className="font-medium text-zinc-100">{entry.actor}</span>
-                    <span className="text-zinc-500 mx-1">•</span>
-                    <span className="font-mono text-indigo-300">{entry.targetRef}</span>
-                  </div>
-
-                  <p className="text-sm text-zinc-400 leading-relaxed">{entry.details}</p>
-
-                  {(entry.versionFrom || entry.versionTo) && (
-                    <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
-                      <span className="font-mono px-2 py-0.5 bg-zinc-800 rounded">{entry.versionFrom}</span>
-                      <span className="text-zinc-600">→</span>
-                      <span className="font-mono px-2 py-0.5 bg-zinc-800 rounded">{entry.versionTo}</span>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            ))}
-
-            {relevantAuditEntries.length === 0 && (
+            {relevantAuditEntries.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-zinc-500">
                 <HistoryIcon className="h-12 w-12 mb-3 opacity-50" />
                 <p className="text-zinc-400">No audit entries for this selection</p>
               </div>
+            ) : (
+              relevantAuditEntries.map((entry, index) => (
+                <motion.div
+                  key={entry.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.02, duration: 0.15 }}
+                  className="relative pl-8 pb-4"
+                >
+                  {/* Timeline line */}
+                  <div className="absolute left-3 top-0 bottom-0 w-0.5 bg-white/5" />
+                  <div className="absolute left-1 top-1.5 w-3 h-3 rounded-full border-2 bg-zinc-950" style={{
+                    borderColor:
+                      entry.action === "confirmed"
+                        ? "#34D399"
+                        : entry.action === "dismissed"
+                        ? "#FB7185"
+                        : entry.action === "diff-generated"
+                        ? "#6366F1"
+                        : "#FBBF24",
+                  }} />
+
+                  <div className="bg-zinc-900/50 border border-white/5 rounded-lg p-3 hover:border-white/10 transition-colors">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded text-xs font-medium font-mono",
+                            entry.action === "confirmed"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : entry.action === "dismissed"
+                              ? "bg-rose-500/20 text-rose-300"
+                              : entry.action === "diff-generated"
+                              ? "bg-indigo-500/20 text-indigo-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          )}
+                        >
+                          {entry.action.replace("-", " ")}
+                        </span>
+                        {entry.target_type === "policy" && (
+                          <Badge variant="default" size="sm">
+                            Policy
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-xs text-zinc-500 whitespace-nowrap">{formatDate(entry.timestamp)}</span>
+                    </div>
+
+                    <div className="text-sm text-zinc-300 mb-2">
+                      <span className="font-medium text-zinc-100">{entry.actor_name}</span>
+                      <span className="text-zinc-500 mx-1">•</span>
+                      <span className="font-mono text-indigo-300">{entry.target_ref}</span>
+                    </div>
+
+                    <p className="text-sm text-zinc-400 leading-relaxed">{entry.details}</p>
+
+                    {(entry.version_from || entry.version_to) && (
+                      <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+                        <span className="font-mono px-2 py-0.5 bg-zinc-800 rounded">{entry.version_from}</span>
+                        <span className="text-zinc-600">→</span>
+                        <span className="font-mono px-2 py-0.5 bg-zinc-800 rounded">{entry.version_to}</span>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              ))
             )}
           </div>
         </ScrollArea>

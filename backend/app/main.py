@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.documents.router import router as documents_router
+from app.impact.router import router as impact_router
 from app.rag.router import router as rag_router
 from app.search.router import router as search_router
 
@@ -18,6 +19,7 @@ app.add_middleware(
 app.include_router(documents_router)
 app.include_router(search_router)
 app.include_router(rag_router)
+app.include_router(impact_router)
 
 
 @app.get("/health")
