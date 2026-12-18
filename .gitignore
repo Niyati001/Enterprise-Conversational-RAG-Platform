@@ -29,3 +29,5 @@ Thumbs.db
 data/
 logs/
 *.log
+
+PROJECT_SPEC.md
