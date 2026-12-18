@@ -1,4 +1,4 @@
-﻿services:
+services:
   postgres:
     image: pgvector/pgvector:pg16
     container_name: regintel-postgres
@@ -50,6 +50,10 @@
     container_name: regintel-api
     env_file:
       - .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      MINIO_ENDPOINT: http://minio:9000
     ports:
       - "${API_PORT:-8000}:8000"
     volumes:

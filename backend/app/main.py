@@ -1,6 +1,9 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
+
+from app.documents.router import router as documents_router
 
 app = FastAPI(title="Enterprise Regulatory Intelligence")
+app.include_router(documents_router)
 
 
 @app.get("/health")
