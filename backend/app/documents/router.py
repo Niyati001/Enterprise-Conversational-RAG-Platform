@@ -1,5 +1,6 @@
 import hashlib
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy import select
@@ -14,11 +15,11 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 
 @router.post("/upload")
 async def upload_document(
-    tenant_id: uuid.UUID = Form(...),
-    title: str = Form(...),
-    doc_type: str = Form("regulation"),
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
+    tenant_id: Annotated[uuid.UUID, Form(...)],
+    title: Annotated[str, Form(...)],
+    file: Annotated[UploadFile, File(...)],
+    db: Annotated[Session, Depends(get_db)],
+    doc_type: Annotated[str, Form()] = "regulation",
 ) -> dict[str, object]:
     raw = await file.read()
     content_hash = hashlib.sha256(raw).hexdigest()

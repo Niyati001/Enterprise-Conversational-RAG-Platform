@@ -1,12 +1,14 @@
-import pytest
-from sqlalchemy import create_engine, text, delete
-from sqlalchemy.orm import Session, sessionmaker
-from fastapi.testclient import TestClient
+import uuid
 
-from app.core.db import Base, get_db
-from app.main import app
-from app.documents.models import Document, DocumentVersion, Clause, Chunk, OutboxEvent, Job
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, delete, text
+from sqlalchemy.orm import Session, sessionmaker
+
 from app.core.config import settings
+from app.core.db import Base, get_db
+from app.documents.models import Chunk, Clause, Document, DocumentVersion, Job, OutboxEvent
+from app.main import app
 
 
 @pytest.fixture(scope="session")
@@ -57,10 +59,13 @@ def tenant_b() -> str:
     return "22222222-2222-2222-2222-222222222222"
 
 
-def create_test_data(db: Session, tenant_id: str, doc_type: str = "regulation", status: str = "READY", suffix: str = ""):
-    import uuid
-    from datetime import datetime, timezone
-
+def create_test_data(
+    db: Session,
+    tenant_id: str,
+    doc_type: str = "regulation",
+    status: str = "READY",
+    suffix: str = "",
+):
     doc = Document(
         id=uuid.uuid4(),
         tenant_id=uuid.UUID(tenant_id),
@@ -98,9 +103,15 @@ def create_test_data(db: Session, tenant_id: str, doc_type: str = "regulation", 
         tenant_id=uuid.UUID(tenant_id),
         version_id=version.id,
         clause_id=clause.id,
-        text="Personal data must be processed lawfully, fairly, and transparently. Controllers must implement appropriate technical and organizational measures.",
+        text=(
+            "Personal data must be processed lawfully, fairly, and transparently. "
+            "Controllers must implement appropriate technical and organizational measures."
+        ),
         token_count=25,
-        search_vector=text("to_tsvector('english', 'personal data process lawful fair transparent controller implement technical organizational measure')"),
+        search_vector=text(
+            "to_tsvector('english', 'personal data process lawful fair "
+            "transparent controller implement technical organizational measure')"
+        ),
     )
     db.add(chunk)
     db.flush()
