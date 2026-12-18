@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     minio_root_user: str = "minioadmin"
     minio_root_password: str = "change_this_minio_password"
     minio_bucket: str = "regintel-documents"
+    embedding_dim: int = 384
+    embedding_provider: str = "local"
 
     @property
     def database_url(self) -> str:

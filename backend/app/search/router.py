@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.search.service import search_chunks
 router = APIRouter(prefix="/search", tags=["search"])
 
 DbSession = Annotated[Session, Depends(get_db)]
+SearchMode = Literal["fts", "vector", "hybrid"]
 
 
 @router.get("", response_model=SearchResponse)
@@ -21,6 +22,7 @@ def search(
     offset: Annotated[int, Query(ge=0, description="Pagination offset")] = 0,
     doc_type: Annotated[str | None, Query(description="Filter by document type")] = None,
     version_id: Annotated[uuid.UUID | None, Query(description="Filter by document version")] = None,
+    mode: Annotated[SearchMode, Query(description="Search mode")] = "hybrid",
     db: DbSession = None,
 ) -> SearchResponse:
     results, total = search_chunks(
@@ -31,6 +33,7 @@ def search(
         offset=offset,
         doc_type=doc_type,
         version_id=version_id,
+        mode=mode,
     )
     return SearchResponse(results=results, total=total, limit=limit, offset=offset)
 

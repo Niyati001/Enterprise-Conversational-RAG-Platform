@@ -13,6 +13,9 @@ from app.core.config import settings
 def engine():
     test_db_url = settings.database_url.replace("regintel", "regintel_test")
     engine = create_engine(test_db_url, pool_pre_ping=True)
+    with engine.connect() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        conn.commit()
     Base.metadata.create_all(engine)
     yield engine
     Base.metadata.drop_all(engine)
