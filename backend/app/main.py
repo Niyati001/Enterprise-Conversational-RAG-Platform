@@ -28,7 +28,7 @@ app.include_router(search_router)
 app.include_router(rag_router)
 app.include_router(impact_router)
 
-
 @app.get("/health")
-def health_check() -> dict[str, str]:
+@app.get("/api/health")
+def health_check():
     return {"status": "ok"}
