@@ -33,9 +33,15 @@ app.include_router(search_router)
 app.include_router(rag_router)
 app.include_router(impact_router)
 
+# Also expose under /api for Vercel routing
+app.include_router(documents_router, prefix="/api")
+app.include_router(search_router, prefix="/api")
+app.include_router(rag_router, prefix="/api")
+app.include_router(impact_router, prefix="/api")
+
 
 @app.get("/health")
+@app.get("/api/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
-
 
