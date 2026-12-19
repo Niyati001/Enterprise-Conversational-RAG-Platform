@@ -3,7 +3,6 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.main import app
 from tests.conftest import create_test_data
 
 TENANT_A = uuid.UUID("11111111-1111-1111-1111-111111111111")
