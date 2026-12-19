@@ -148,7 +148,7 @@ class AuditEventBase(BaseModel):
     details: str
     version_from: str | None = Field(None, max_length=100)
     version_to: str | None = Field(None, max_length=100)
-    metadata: dict = Field(default_factory=dict)
+    meta: dict = Field(default_factory=dict)
 
 
 class AuditEventCreate(AuditEventBase):

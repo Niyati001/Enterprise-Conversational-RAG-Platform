@@ -1,5 +1,6 @@
 """Impact analysis models for regulatory change impact review."""
 
+import uuid
 from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Optional
@@ -14,7 +15,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -65,14 +66,14 @@ class RegulatoryChange(Base):
 
     __tablename__ = "regulatory_changes"
 
-    id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False, index=True)
 
     # Source identification
     amendment_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     source_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
-    source_document_id: Mapped[UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("documents.id"), nullable=True, index=True
+    source_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("documents.id"), nullable=True, index=True
     )
 
     # Version info
@@ -88,7 +89,7 @@ class RegulatoryChange(Base):
     )
 
     # Extracted clause changes (JSON array of AffectedClause)
-    affected_clauses: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    affected_clauses: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
 
     # Processing metadata
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -130,10 +131,10 @@ class ImpactFinding(Base):
 
     __tablename__ = "impact_findings"
 
-    id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
-    regulatory_change_id: Mapped[UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("regulatory_changes.id"), nullable=False, index=True
+    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False, index=True)
+    regulatory_change_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("regulatory_changes.id"), nullable=False, index=True
     )
 
     # Regulatory clause reference
@@ -144,11 +145,11 @@ class ImpactFinding(Base):
     regulatory_new_text: Mapped[str] = mapped_column(Text, nullable=False)
 
     # Impacted internal policy clause
-    policy_document_id: Mapped[UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("documents.id"), nullable=False, index=True
+    policy_document_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("documents.id"), nullable=False, index=True
     )
-    policy_clause_id: Mapped[UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("clauses.id"), nullable=True, index=True
+    policy_clause_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("clauses.id"), nullable=True, index=True
     )
     policy_title: Mapped[str] = mapped_column(String(500), nullable=False)
     policy_clause_path: Mapped[str] = mapped_column(String(500), nullable=False)
@@ -163,12 +164,12 @@ class ImpactFinding(Base):
     )
 
     # Search context (chunks that were used for matching)
-    matched_chunk_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    matched_chunk_ids: Mapped[list[uuid.UUID]] = mapped_column(JSON, default=list, nullable=False)
     search_mode: Mapped[str] = mapped_column(String(50), nullable=False)
-    search_scores: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    search_scores: Mapped[dict[str, float]] = mapped_column(JSON, default=dict, nullable=False)
 
     # Review metadata
-    reviewed_by: Mapped[UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -210,17 +211,17 @@ class AuditEvent(Base):
 
     __tablename__ = "audit_events"
 
-    id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid4)
-    tenant_id: Mapped[UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
-    regulatory_change_id: Mapped[UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("regulatory_changes.id"), nullable=False, index=True
+    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False, index=True)
+    regulatory_change_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("regulatory_changes.id"), nullable=False, index=True
     )
-    impact_finding_id: Mapped[UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("impact_findings.id"), nullable=True, index=True
+    impact_finding_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("impact_findings.id"), nullable=True, index=True
     )
 
     # Actor
-    actor_id: Mapped[UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     actor_name: Mapped[str] = mapped_column(String(255), nullable=False)
 
     # Action
@@ -234,8 +235,10 @@ class AuditEvent(Base):
     version_from: Mapped[str | None] = mapped_column(String(100), nullable=True)
     version_to: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
-    # Context
-    metadata_: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    # Context (DB column name is "metadata_")
+    metadata_: Mapped[dict[str, object]] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
 
     # Timestamp
     timestamp: Mapped[datetime] = mapped_column(
@@ -251,12 +254,12 @@ class AuditEvent(Base):
     )
 
     @property
-    def metadata(self) -> dict:
+    def meta(self) -> dict[str, object]:
         """Alias for metadata_ to support Pydantic from_attributes."""
         return self.metadata_
 
-    @metadata.setter
-    def metadata(self, value: dict) -> None:
+    @meta.setter
+    def meta(self, value: dict[str, object]) -> None:
         self.metadata_ = value
 
     __table_args__ = (
