@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
+from app.core.db import get_db, set_tenant_context
 from app.search.models import SearchResponse
 from app.search.service import search_chunks
 
@@ -25,6 +25,9 @@ def search(
     mode: Annotated[SearchMode, Query(description="Search mode")] = "hybrid",
     db: DbSession = None,
 ) -> SearchResponse:
+    # Set RLS context for tenant isolation
+    set_tenant_context(db, tenant_id)
+
     results, total = search_chunks(
         db=db,
         tenant_id=tenant_id,

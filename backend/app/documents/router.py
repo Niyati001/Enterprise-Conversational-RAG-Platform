@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
+from app.core.db import get_db, set_tenant_context
 from app.core.storage import put_object
 from app.documents.models import Document, DocumentVersion, OutboxEvent
 
@@ -21,6 +21,9 @@ async def upload_document(
     db: Annotated[Session, Depends(get_db)],
     doc_type: Annotated[str, Form()] = "regulation",
 ) -> dict[str, object]:
+    # Set RLS context for tenant isolation
+    set_tenant_context(db, tenant_id)
+
     raw = await file.read()
     content_hash = hashlib.sha256(raw).hexdigest()
 

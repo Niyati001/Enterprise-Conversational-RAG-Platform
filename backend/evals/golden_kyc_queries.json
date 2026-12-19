@@ -1,0 +1,89 @@
+{
+  "description": "Golden RBI KYC evaluation dataset for retrieval benchmarking",
+  "queries": [
+    {
+      "id": "kyc_001",
+      "query": "What are the customer due diligence requirements under Section 16(a) of the RBI KYC Master Direction?",
+      "expected_section": "16(a)",
+      "category": "exact_legal_ref",
+      "description": "Exact legal section reference for CDD requirements"
+    },
+    {
+      "id": "kyc_002",
+      "query": "V-CIP video customer identification process requirements for individual customers",
+      "expected_section": "V-CIP",
+      "category": "exact_legal_ref",
+      "description": "Video KYC process reference"
+    },
+    {
+      "id": "kyc_003",
+      "query": "Beneficial ownership threshold and identification requirements for legal entities",
+      "expected_section": "3.1.2",
+      "category": "paraphrase",
+      "description": "Paraphrase query about beneficial ownership"
+    },
+    {
+      "id": "kyc_004",
+      "query": "CKYCR central KYC registry upload timeline and frequency for reporting entities",
+      "expected_section": "CKYCR",
+      "category": "paraphrase",
+      "description": "CKYCR timeline query"
+    },
+    {
+      "id": "kyc_005",
+      "query": "PEP enhanced due diligence requirements for politically exposed persons",
+      "expected_section": "3.5",
+      "category": "paraphrase",
+      "description": "PEP EDD requirements"
+    },
+    {
+      "id": "kyc_006",
+      "query": "Non-face-to-face customer onboarding risk mitigation measures",
+      "expected_section": "3.2",
+      "category": "paraphrase",
+      "description": "Remote onboarding requirements"
+    },
+    {
+      "id": "kyc_007",
+      "query": "Small account simplified KYC limits and conditions under RBI guidelines",
+      "expected_section": "3.3",
+      "category": "exact_legal_ref",
+      "description": "Small account KYC limits"
+    },
+    {
+      "id": "kyc_008",
+      "query": "Ongoing monitoring transaction thresholds and suspicious transaction reporting",
+      "expected_section": "4.2",
+      "category": "paraphrase",
+      "description": "Ongoing monitoring requirements"
+    },
+    {
+      "id": "kyc_009",
+      "query": "KYC record retention period for closed accounts and transaction records",
+      "expected_section": "4.3",
+      "category": "exact_legal_ref",
+      "description": "Record retention requirements"
+    },
+    {
+      "id": "kyc_010",
+      "query": "Correspondent banking due diligence and risk assessment requirements",
+      "expected_section": "3.4",
+      "category": "paraphrase",
+      "description": "Correspondent banking CDD"
+    },
+    {
+      "id": "kyc_011",
+      "query": "What documents are officially valid for identity verification under RBI KYC norms?",
+      "expected_section": "2.1",
+      "category": "paraphrase",
+      "description": "OVD (Officially Valid Documents) list"
+    },
+    {
+      "id": "kyc_012",
+      "query": "Risk categorization framework for customers - low, medium, high risk criteria",
+      "expected_section": "2.2",
+      "category": "paraphrase",
+      "description": "Customer risk categorization"
+    }
+  ]
+}

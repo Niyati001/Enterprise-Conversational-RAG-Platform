@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.db import get_db
+from app.core.db import get_db, set_tenant_context
 from app.rag.models import AskRequest, AskResponse
 from app.rag.service import ask, ask_stream
 
@@ -19,6 +19,9 @@ def ask_endpoint(
     request: AskRequest,
     db: DbSession = None,
 ) -> AskResponse:
+    # Set RLS context for tenant isolation
+    set_tenant_context(db, request.tenant_id)
+
     try:
         return ask(db, request)
     except Exception as e:
@@ -30,6 +33,9 @@ def ask_stream_endpoint(
     request: AskRequest,
     db: DbSession = None,
 ) -> StreamingResponse:
+    # Set RLS context for tenant isolation
+    set_tenant_context(db, request.tenant_id)
+
     if not request.stream:
         raise HTTPException(status_code=400, detail="stream must be true for this endpoint")
 
