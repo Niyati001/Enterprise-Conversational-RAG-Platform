@@ -65,6 +65,9 @@ def test_doc_type_filter(db: Session, client: TestClient, tenant_a: str):
 
 
 def test_ranking_multi_clause(db: Session, client: TestClient, tenant_a: str):
+    from app.core.db import set_tenant_context
+    set_tenant_context(db, uuid.UUID(tenant_a))
+
     doc_id = uuid.uuid4()
     version_id = uuid.uuid4()
 
@@ -153,6 +156,9 @@ def test_ranking_multi_clause(db: Session, client: TestClient, tenant_a: str):
 
 
 def test_version_filter(db: Session, client: TestClient, tenant_a: str):
+    from app.core.db import set_tenant_context
+    set_tenant_context(db, uuid.UUID(tenant_a))
+
     doc_id = uuid.uuid4()
     version1_id = uuid.uuid4()
     version2_id = uuid.uuid4()
@@ -250,6 +256,9 @@ def test_version_filter(db: Session, client: TestClient, tenant_a: str):
 
 
 def test_pagination(db: Session, client: TestClient, tenant_a: str):
+    from app.core.db import set_tenant_context
+    set_tenant_context(db, uuid.UUID(tenant_a))
+
     doc_id = uuid.uuid4()
     version_id = uuid.uuid4()
 
@@ -359,6 +368,11 @@ def create_test_data(
     import uuid
 
     from sqlalchemy import text
+
+    from app.core.db import set_tenant_context
+
+    # Set tenant context for RLS WITH CHECK on inserts
+    set_tenant_context(db, uuid.UUID(tenant_id))
 
     doc = Document(
         id=uuid.uuid4(),

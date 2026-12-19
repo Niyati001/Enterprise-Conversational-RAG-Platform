@@ -1,11 +1,18 @@
+from pathlib import Path
+from typing import ClassVar
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    env_path: ClassVar[Path] = Path(__file__).parent.parent.parent.parent / ".env"
+    model_config = SettingsConfigDict(env_file=env_path, extra="ignore")
 
     app_name: str = "Enterprise Regulatory Intelligence"
     app_env: str = "development"
+    # Full connection string (for Neon/managed Postgres) - takes precedence if set
+    database_url: str | None = None
+    # Individual components (used if database_url not set)
     postgres_db: str = "regintel"
     postgres_user: str = "regintel_app"
     postgres_password: str = "change_this_local_password"
@@ -22,7 +29,10 @@ class Settings(BaseSettings):
     llm_provider: str = "local"
 
     @property
-    def database_url(self) -> str:
+    def effective_database_url(self) -> str:
+        """Return the database URL, using DATABASE_URL if set, otherwise build from components."""
+        if self.database_url:
+            return self.database_url
         return (
             f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"

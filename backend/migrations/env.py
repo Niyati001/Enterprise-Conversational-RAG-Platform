@@ -3,12 +3,11 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.core.config import settings
 from app.core.db import Base
-from app.documents import models  # noqa: F401
+from app.documents import models as documents_models  # noqa: F401
+from app.impact import models as impact_models  # noqa: F401
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -17,8 +16,9 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    url = config.get_main_option("sqlalchemy.url")
     context.configure(
-        url=settings.database_url,
+        url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -28,8 +28,15 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    section = config.get_section(config.config_ini_section, {})
+    url = section.get("sqlalchemy.url")
+    print(f"DEBUG: run_migrations_online using URL: {url}")
+    print(f"DEBUG: section keys: {list(section.keys())}")
+    for k, v in section.items():
+        if 'sqlalchemy' in k.lower():
+            print(f"DEBUG:   {k} = {v}")
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )

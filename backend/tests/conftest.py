@@ -1,6 +1,9 @@
 import uuid
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -8,34 +11,133 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import settings
 from app.core.db import Base, get_db
 from app.documents.models import Chunk, Clause, Document, DocumentVersion, Job, OutboxEvent
+from app.impact.models import AuditEvent, ImpactFinding, RegulatoryChange
 from app.main import app
+
+
+def _run_migrations(engine):
+    """Run alembic migrations on the given engine."""
+    # Get the alembic.ini path (in backend directory)
+    alembic_ini = Path(__file__).parent.parent / "alembic.ini"
+    alembic_cfg = Config(str(alembic_ini))
+    # Use render_as_string(hide_password=False) to get the actual password
+    url = engine.url.render_as_string(hide_password=False)
+    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    # Stamp to base first to ensure clean migration (alembic_version not dropped by drop_all)
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        conn.commit()
+    command.upgrade(alembic_cfg, "head")
+
+
+def _get_superuser_engine():
+    """Create an engine using the superuser (regintel_app) for DDL operations."""
+    superuser_url = (
+        f"postgresql+psycopg://regintel_app:change_this_local_password"
+        f"@{settings.postgres_host}:{settings.postgres_port}/regintel_test"
+    )
+    return create_engine(superuser_url)
 
 
 @pytest.fixture(scope="session")
 def engine():
-    test_db_url = settings.database_url.replace("regintel", "regintel_test")
-    engine = create_engine(test_db_url, pool_pre_ping=True)
-    with engine.connect() as conn:
+    """Create engine using the RLS user (regintel_app_rls) for test operations."""
+    # Construct test database URL using the RLS user from settings
+    test_db_url = (
+        f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
+        f"@{settings.postgres_host}:{settings.postgres_port}/regintel_test"
+    )
+    engine = create_engine(test_db_url)
+
+    # Use superuser for setup/teardown (DDL requires ownership)
+    superuser_engine = _get_superuser_engine()
+
+    # Clean slate: drop all tables first (as superuser)
+    Base.metadata.drop_all(superuser_engine)
+    with superuser_engine.connect() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.commit()
-    Base.metadata.create_all(engine)
+    # Run alembic migrations instead of create_all to include RLS policies
+    _run_migrations(superuser_engine)
+
+    # Grant permissions to RLS user on all tables
+    with superuser_engine.connect() as conn:
+        grant_tables = (
+            "GRANT SELECT, INSERT, UPDATE, DELETE "
+            "ON ALL TABLES IN SCHEMA public TO regintel_app_rls"
+        )
+        grant_seqs = (
+            "GRANT USAGE, SELECT ON ALL SEQUENCES "
+            "IN SCHEMA public TO regintel_app_rls"
+        )
+        conn.execute(text(grant_tables))
+        conn.execute(text(grant_seqs))
+        conn.commit()
+
     yield engine
-    Base.metadata.drop_all(engine)
+
+    # Teardown as superuser
+    Base.metadata.drop_all(superuser_engine)
+    superuser_engine.dispose()
 
 
 @pytest.fixture
 def db(engine) -> Session:
     SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
     db = SessionLocal()
+
+    # Create superuser session for cleanup (bypasses RLS)
+    superuser_engine = _get_superuser_engine()
+    SuperuserSessionLocal = sessionmaker(bind=superuser_engine, autoflush=False, autocommit=False)
+    superuser_db = SuperuserSessionLocal()
+
     try:
-        # Clean up before each test
-        for model in [Chunk, Clause, DocumentVersion, Document, OutboxEvent, Job]:
-            db.execute(delete(model))
+        # Clean up before each test using superuser (bypasses RLS)
+        for model in [
+            AuditEvent,
+            ImpactFinding,
+            RegulatoryChange,
+            Chunk,
+            Clause,
+            DocumentVersion,
+            Document,
+            OutboxEvent,
+            Job,
+        ]:
+            try:
+                superuser_db.execute(delete(model))
+            except Exception:
+                superuser_db.rollback()
+        superuser_db.commit()
+
+        # Reset tenant context to ensure fail-closed behavior for each test
+        db.execute(text("SELECT set_config('app.current_tenant_id', '', false)"))
         db.commit()
+
         yield db
     finally:
+        # Clean up after test using superuser
+        for model in [
+            AuditEvent,
+            ImpactFinding,
+            RegulatoryChange,
+            Chunk,
+            Clause,
+            DocumentVersion,
+            Document,
+            OutboxEvent,
+            Job,
+        ]:
+            try:
+                superuser_db.execute(delete(model))
+            except Exception:
+                superuser_db.rollback()
+        superuser_db.commit()
+        superuser_db.close()
         db.rollback()
         db.close()
+        superuser_engine.dispose()
 
 
 @pytest.fixture
@@ -66,6 +168,10 @@ def create_test_data(
     status: str = "READY",
     suffix: str = "",
 ):
+    # Set tenant context for RLS WITH CHECK on inserts
+    from app.core.db import set_tenant_context
+    set_tenant_context(db, uuid.UUID(tenant_id))
+
     doc = Document(
         id=uuid.uuid4(),
         tenant_id=uuid.UUID(tenant_id),
