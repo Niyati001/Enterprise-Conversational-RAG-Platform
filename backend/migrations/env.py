@@ -1,8 +1,10 @@
+import os
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app.core.config import settings
 from app.core.db import Base
 from app.documents import models as documents_models  # noqa: F401
 from app.impact import models as impact_models  # noqa: F401
@@ -14,12 +16,8 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-import os
-from app.core.config import settings
-
-# Override alembic.ini placeholder with DATABASE_URL or app settings
 database_url = os.getenv("DATABASE_URL") or settings.effective_database_url
-config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:
@@ -35,15 +33,8 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    section = config.get_section(config.config_ini_section, {})
-    url = section.get("sqlalchemy.url")
-    print(f"DEBUG: run_migrations_online using URL: {url}")
-    print(f"DEBUG: section keys: {list(section.keys())}")
-    for k, v in section.items():
-        if 'sqlalchemy' in k.lower():
-            print(f"DEBUG:   {k} = {v}")
     connectable = engine_from_config(
-        section,
+        config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
