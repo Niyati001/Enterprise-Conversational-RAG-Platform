@@ -1,4 +1,4 @@
-{
+﻿{
   "builds": [
     {
       "src": "app/main.py",
@@ -10,9 +10,5 @@
       "src": "/(.*)",
       "dest": "app/main.py"
     }
-  ],
-  "env": {
-    "DATABASE_URL": "@database_url",
-    "APP_ENV": "production"
-  }
+  ]
 }
