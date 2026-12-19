@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
@@ -7,12 +8,15 @@ from app.rag.llm import get_llm_provider
 from app.rag.models import AskRequest, AskResponse, Citation
 from app.search.service import search_chunks
 
+if TYPE_CHECKING:
+    from app.search.models import SearchResult
+
 INSUFFICIENT_EVIDENCE_MSG = (
     "I don't have enough information to answer this question based on the available documents."
 )
 
 
-def _build_prompt(question: str, chunks: list, max_chunks: int = 5) -> str:
+def _build_prompt(question: str, chunks: list["SearchResult"], max_chunks: int = 5) -> str:
     """Build a grounded prompt with numbered context chunks."""
     lines = [
         "Answer the question strictly using the provided context. "
@@ -31,7 +35,7 @@ def _build_prompt(question: str, chunks: list, max_chunks: int = 5) -> str:
     return "\n".join(lines)
 
 
-def _build_citations(chunks: list, max_chunks: int = 5) -> list[Citation]:
+def _build_citations(chunks: list["SearchResult"], max_chunks: int = 5) -> list[Citation]:
     """Convert search result chunks to citations."""
     citations = []
     for i, chunk in enumerate(chunks[:max_chunks], 1):

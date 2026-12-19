@@ -1,4 +1,5 @@
 import json
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,7 +18,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 @router.post("", response_model=AskResponse)
 def ask_endpoint(
     request: AskRequest,
-    db: DbSession = None,
+    db: DbSession,
 ) -> AskResponse:
     # Set RLS context for tenant isolation
     set_tenant_context(db, request.tenant_id)
@@ -31,7 +32,7 @@ def ask_endpoint(
 @router.post("/stream")
 def ask_stream_endpoint(
     request: AskRequest,
-    db: DbSession = None,
+    db: DbSession,
 ) -> StreamingResponse:
     # Set RLS context for tenant isolation
     set_tenant_context(db, request.tenant_id)
@@ -39,7 +40,7 @@ def ask_stream_endpoint(
     if not request.stream:
         raise HTTPException(status_code=400, detail="stream must be true for this endpoint")
 
-    def event_generator():
+    def event_generator() -> Iterator[str]:
         try:
             yield from ask_stream(db, request)
         except Exception as e:

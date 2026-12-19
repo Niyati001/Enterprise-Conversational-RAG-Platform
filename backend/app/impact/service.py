@@ -4,21 +4,15 @@ import difflib
 import logging
 import re
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.documents.models import Chunk, Clause, Document, DocumentVersion
-from app.impact.models import (
-    AuditAction,
-    AuditEvent,
-    ChangeStatus,
-    ConfidenceLevel,
-    ImpactFinding,
-    ImpactStatus,
-    RegulatoryChange,
-)
+from app.impact.enums import AuditAction, ChangeStatus, ConfidenceLevel, ImpactStatus
+from app.impact.models import AuditEvent, ImpactFinding, RegulatoryChange
 from app.impact.schemas import (
     ClauseDiffResponse,
     DiffLine,
@@ -51,7 +45,7 @@ class ImpactService:
         description: str | None = None,
         source_url: str | None = None,
         source_document_id: UUID | None = None,
-        affected_clauses: list[dict] | None = None,
+        affected_clauses: list[dict[str, Any]] | None = None,
     ) -> RegulatoryChange:
         """Create a new regulatory change record."""
         # Check for duplicate amendment_id per tenant
@@ -138,7 +132,7 @@ class ImpactService:
         return list(result.scalars().all()), total
 
     def update_regulatory_change(
-        self, tenant_id: UUID, change_id: UUID, update_data: dict
+        self, tenant_id: UUID, change_id: UUID, update_data: dict[str, Any]
     ) -> RegulatoryChange | None:
         """Update a regulatory change."""
         change = self.get_regulatory_change(tenant_id, change_id)
@@ -172,7 +166,7 @@ class ImpactService:
             existing_findings = self._count_findings(tenant_id, change.id)
             return ImpactAnalyzeResponse(
                 regulatory_change_id=change.id,
-                status=change.status,
+                status=ChangeStatus(change.status),
                 findings_created=existing_findings,
                 processing_time_ms=0,
                 message="Already analyzed. Use force_reanalyze=true to re-run.",
@@ -260,7 +254,7 @@ class ImpactService:
         self,
         tenant_id: UUID,
         change: RegulatoryChange,
-        clause_data: dict,
+        clause_data: dict[str, Any],
         search_mode: str,
         top_k: int,
         confidence_threshold: float,
@@ -278,11 +272,12 @@ class ImpactService:
         if not search_query.strip():
             return []
 
+
         search_results, _ = search_chunks(
             db=self.session,
             tenant_id=tenant_id,
             query=search_query,
-            mode=search_mode,
+            mode=search_mode,  # type: ignore[arg-type]
             limit=top_k,
         )
 
@@ -922,11 +917,11 @@ class ImpactService:
         version_to: str | None = None,
         impact_finding_id: UUID | None = None,
         actor_id: UUID | None = None,
-        metadata: dict | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> AuditEvent:
         """Create an audit event."""
         # Convert UUIDs in metadata to strings for JSON serialization
-        sanitized_metadata = {}
+        sanitized_metadata: dict[str, Any] = {}
         if metadata:
             for key, value in metadata.items():
                 if isinstance(value, UUID):
@@ -959,7 +954,7 @@ class ImpactService:
             details=details,
             version_from=version_from,
             version_to=version_to,
-            metadata=sanitized_metadata,
+            metadata_=sanitized_metadata,
         )
         self.session.add(event)
         self.session.flush()

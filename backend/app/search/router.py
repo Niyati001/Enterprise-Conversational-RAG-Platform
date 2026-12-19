@@ -18,12 +18,12 @@ SearchMode = Literal["fts", "vector", "hybrid"]
 def search(
     tenant_id: Annotated[uuid.UUID, Query(description="Tenant ID")],
     q: Annotated[str, Query(min_length=1, description="Search query")],
+    db: DbSession,
     limit: Annotated[int, Query(ge=1, le=50, description="Max results")] = 10,
     offset: Annotated[int, Query(ge=0, description="Pagination offset")] = 0,
     doc_type: Annotated[str | None, Query(description="Filter by document type")] = None,
     version_id: Annotated[uuid.UUID | None, Query(description="Filter by document version")] = None,
     mode: Annotated[SearchMode, Query(description="Search mode")] = "hybrid",
-    db: DbSession = None,
 ) -> SearchResponse:
     # Set RLS context for tenant isolation
     set_tenant_context(db, tenant_id)

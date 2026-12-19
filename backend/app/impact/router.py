@@ -52,10 +52,9 @@ def create_regulatory_change(
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
     user_id: Annotated[UUID | None, Query(description="User ID")] = None,
     service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
 ) -> RegulatoryChangeResponse:
     """Create a new regulatory change record with affected clauses."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     try:
         change = service.create_regulatory_change(
             tenant_id=tenant_id,
@@ -89,11 +88,10 @@ def list_regulatory_changes(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
 ) -> RegulatoryChangeListResponse:
     """List regulatory changes with optional status filter and pagination."""
-    set_tenant_context(db, tenant_id)
-    from app.impact.models import ChangeStatus
+    set_tenant_context(service.session, tenant_id)
+    from app.impact.enums import ChangeStatus
 
     status_enum = ChangeStatus(status_filter) if status_filter else None
     changes, total = service.list_regulatory_changes(
@@ -120,11 +118,10 @@ def list_regulatory_changes(
 def get_regulatory_change(
     change_id: UUID,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> RegulatoryChangeResponse:
     """Get a regulatory change with its affected clauses."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     change = service.get_regulatory_change(tenant_id, change_id)
     if not change:
         raise HTTPException(
@@ -145,11 +142,10 @@ def update_regulatory_change(
     change_id: UUID,
     update_data: RegulatoryChangeUpdate,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> RegulatoryChangeResponse:
     """Update a regulatory change (status, affected clauses, error message)."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     change = service.update_regulatory_change(
         tenant_id=tenant_id,
         change_id=change_id,
@@ -176,11 +172,10 @@ def update_regulatory_change(
 def analyze_impact(
     request: ImpactAnalyzeRequest,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> ImpactAnalyzeResponse:
     """Run impact analysis for a regulatory change against tenant's policy documents."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     try:
         return service.analyze_impact(tenant_id, request)
     except ValueError as e:
@@ -207,11 +202,10 @@ def list_impact_findings(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
     service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
 ) -> ImpactFindingListResponse:
     """List impact findings with optional filters."""
-    set_tenant_context(db, tenant_id)
-    from app.impact.models import ConfidenceLevel, ImpactStatus
+    set_tenant_context(service.session, tenant_id)
+    from app.impact.enums import ConfidenceLevel, ImpactStatus
 
     status_enum = ImpactStatus(status_filter) if status_filter else None
     confidence_enum = ConfidenceLevel(confidence_filter) if confidence_filter else None
@@ -241,11 +235,10 @@ def list_impact_findings(
 def get_impact_finding(
     finding_id: UUID,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> ImpactFindingResponse:
     """Get an impact finding by ID."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     finding = service.get_impact_finding(tenant_id, finding_id)
     if not finding:
         raise HTTPException(
@@ -265,10 +258,9 @@ def review_finding(
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
     user_id: Annotated[UUID | None, Query(description="User ID")] = None,
     service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
 ) -> ReviewActionResponse:
     """Confirm or dismiss an impact finding with audit trail."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     try:
         return service.review_finding(tenant_id, finding_id, request, actor_id=user_id)
     except ValueError as e:
@@ -284,11 +276,10 @@ def update_finding(
     finding_id: UUID,
     update_data: ImpactFindingUpdate,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> ImpactFindingResponse:
     """Update an impact finding's status or review notes."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     finding = service.get_impact_finding(tenant_id, finding_id)
     if not finding:
         raise HTTPException(
@@ -318,11 +309,10 @@ def get_clause_diff(
     change_id: UUID,
     clause_id: str,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> ClauseDiffResponse:
     """Get side-by-side or unified diff for a regulatory clause."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     diff = service.get_clause_diff(tenant_id, change_id, clause_id)
     if not diff:
         raise HTTPException(
@@ -347,10 +337,9 @@ def list_audit_events(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
 ) -> AuditEventListResponse:
     """List audit events with optional filters."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     events, total = service.list_audit_events(
         tenant_id=tenant_id,
         regulatory_change_id=regulatory_change_id,
@@ -375,11 +364,10 @@ def list_audit_events(
 def get_audit_event(
     event_id: UUID,
     tenant_id: Annotated[UUID, Query(description="Tenant ID")],
-    service: ImpactServiceDep = None,  # type: ignore[assignment]
-    db: DbSession = None,
+    service: ImpactServiceDep,
 ) -> AuditEventResponse:
     """Get an audit event by ID."""
-    set_tenant_context(db, tenant_id)
+    set_tenant_context(service.session, tenant_id)
     from sqlalchemy import and_
 
     from app.impact.models import AuditEvent

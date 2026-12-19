@@ -1,8 +1,9 @@
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.functions import Function
 
 from app.documents.models import Chunk, Clause, Document, DocumentVersion
 from app.search.embeddings import embed_text
@@ -65,7 +66,9 @@ def search_chunks(
     ], total
 
 
-def _run_fts(db: Session, tsquery, where_clauses, limit: int) -> list[dict]:
+def _run_fts(
+    db: Session, tsquery: Function[Any], where_clauses: list[ColumnElement[bool]], limit: int
+) -> list[dict[str, Any]]:
     base_query = (
         select(
             Chunk.id.label("chunk_id"),
@@ -95,8 +98,12 @@ def _run_fts(db: Session, tsquery, where_clauses, limit: int) -> list[dict]:
 
 
 def _run_vector(
-    db: Session, tenant_id: uuid.UUID, query: str, where_clauses, limit: int
-) -> list[dict]:
+    db: Session,
+    tenant_id: uuid.UUID,
+    query: str,
+    where_clauses: list[ColumnElement[bool]],
+    limit: int,
+) -> list[dict[str, Any]]:
     qvec = embed_text(query)
     qvec_literal = "[" + ",".join(str(x) for x in qvec) + "]"
     hl_opts = "StartSel=<mark>, StopSel=</mark>, MaxWords=35, MinWords=15"
@@ -133,7 +140,9 @@ def _run_vector(
     return [dict(r) for r in rows]
 
 
-def _rrf_fuse(fts_results: list[dict], vec_results: list[dict], limit: int) -> list[dict]:
+def _rrf_fuse(
+    fts_results: list[dict[str, Any]], vec_results: list[dict[str, Any]], limit: int
+) -> list[dict[str, Any]]:
     fts_rank = {r["chunk_id"]: i + 1 for i, r in enumerate(fts_results)}
     vec_rank = {r["chunk_id"]: i + 1 for i, r in enumerate(vec_results)}
 

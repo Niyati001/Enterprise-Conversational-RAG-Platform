@@ -2,8 +2,7 @@
 
 import uuid
 from datetime import datetime
-from enum import StrEnum
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Optional
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -19,46 +18,10 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+from app.impact.enums import ChangeStatus, ImpactStatus
 
 if TYPE_CHECKING:
     from app.documents.models import Clause, Document
-
-
-class ChangeStatus(StrEnum):
-    """Status of a regulatory change."""
-
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
-class ImpactStatus(StrEnum):
-    """Status of an impact finding."""
-
-    PENDING = "pending"
-    CONFIRMED = "confirmed"
-    DISMISSED = "dismissed"
-    PARTIALLY_DISMISSED = "partially-dismissed"
-
-
-class ConfidenceLevel(StrEnum):
-    """Confidence level for impact findings."""
-
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-
-
-class AuditAction(StrEnum):
-    """Type of audit action."""
-
-    CONFIRMED = "confirmed"
-    DISMISSED = "dismissed"
-    DIFF_GENERATED = "diff-generated"
-    ANALYSIS_STARTED = "analysis-started"
-    ANALYSIS_COMPLETED = "analysis-completed"
-    ANALYSIS_FAILED = "analysis-failed"
 
 
 class RegulatoryChange(Base):
@@ -89,7 +52,9 @@ class RegulatoryChange(Base):
     )
 
     # Extracted clause changes (JSON array of AffectedClause)
-    affected_clauses: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    affected_clauses: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
 
     # Processing metadata
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)

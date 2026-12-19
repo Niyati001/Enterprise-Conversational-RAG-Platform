@@ -1,42 +1,12 @@
 """Pydantic schemas for impact analysis API."""
 
 from datetime import datetime
-from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# --- Enums ---
-
-class ChangeStatus(StrEnum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
-class ImpactStatus(StrEnum):
-    PENDING = "pending"
-    CONFIRMED = "confirmed"
-    DISMISSED = "dismissed"
-    PARTIALLY_DISMISSED = "partially-dismissed"
-
-
-class ConfidenceLevel(StrEnum):
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-
-
-class AuditAction(StrEnum):
-    CONFIRMED = "confirmed"
-    DISMISSED = "dismissed"
-    DIFF_GENERATED = "diff-generated"
-    ANALYSIS_STARTED = "analysis-started"
-    ANALYSIS_COMPLETED = "analysis-completed"
-    ANALYSIS_FAILED = "analysis-failed"
-
+from app.impact.enums import AuditAction, ChangeStatus, ConfidenceLevel, ImpactStatus
 
 # --- Request/Response Schemas ---
 
@@ -52,12 +22,12 @@ class RegulatoryChangeBase(BaseModel):
 
 
 class RegulatoryChangeCreate(RegulatoryChangeBase):
-    affected_clauses: list[dict] = Field(default_factory=list)
+    affected_clauses: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class RegulatoryChangeUpdate(BaseModel):
     status: ChangeStatus | None = None
-    affected_clauses: list[dict] | None = None
+    affected_clauses: list[dict[str, Any]] | None = None
     error_message: str | None = None
     processing_started_at: datetime | None = None
     processing_completed_at: datetime | None = None
@@ -69,7 +39,7 @@ class RegulatoryChangeResponse(RegulatoryChangeBase):
     id: UUID
     tenant_id: UUID
     status: ChangeStatus
-    affected_clauses: list[dict]
+    affected_clauses: list[dict[str, Any]]
     error_message: str | None
     processing_started_at: datetime | None
     processing_completed_at: datetime | None
@@ -105,7 +75,7 @@ class ImpactFindingBase(BaseModel):
     confidence_score: float = Field(..., ge=0.0, le=1.0)
     matched_chunk_ids: list[UUID] = Field(default_factory=list)
     search_mode: str = Field(..., max_length=50)
-    search_scores: dict = Field(default_factory=dict)
+    search_scores: dict[str, float] = Field(default_factory=dict)
 
 
 class ImpactFindingCreate(ImpactFindingBase):
@@ -148,7 +118,7 @@ class AuditEventBase(BaseModel):
     details: str
     version_from: str | None = Field(None, max_length=100)
     version_to: str | None = Field(None, max_length=100)
-    meta: dict = Field(default_factory=dict)
+    meta: dict[str, Any] = Field(default_factory=dict)
 
 
 class AuditEventCreate(AuditEventBase):

@@ -1,14 +1,7 @@
 """Impact analysis package for regulatory change impact review."""
 
-from app.impact.models import (
-    AuditAction,
-    AuditEvent,
-    ChangeStatus,
-    ConfidenceLevel,
-    ImpactFinding,
-    ImpactStatus,
-    RegulatoryChange,
-)
+from app.impact.enums import AuditAction, ChangeStatus, ConfidenceLevel, ImpactStatus
+from app.impact.models import AuditEvent, ImpactFinding, RegulatoryChange
 
 __all__ = [
     "RegulatoryChange",

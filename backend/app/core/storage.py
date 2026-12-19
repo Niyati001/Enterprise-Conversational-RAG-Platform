@@ -1,10 +1,11 @@
 import boto3
+from botocore.client import BaseClient
 from botocore.exceptions import ClientError
 
 from app.core.config import settings
 
 
-def get_s3_client():
+def get_s3_client() -> BaseClient:
     return boto3.client(
         "s3",
         endpoint_url=settings.minio_endpoint,
@@ -36,4 +37,5 @@ def put_object(key: str, data: bytes, content_type: str = "application/octet-str
 def get_object(key: str) -> bytes:
     client = get_s3_client()
     resp = client.get_object(Bucket=settings.minio_bucket, Key=key)
-    return resp["Body"].read()
+    body = resp["Body"]
+    return body.read()  # type: ignore[no-any-return]
