@@ -41,5 +41,10 @@ python_version = "3.11"
 strict = true
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = ["tests.*", "tests"]
+disallow_untyped_defs = false
+ignore_errors = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

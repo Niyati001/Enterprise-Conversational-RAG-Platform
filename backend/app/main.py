@@ -3,41 +3,39 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes.documents import router as documents_router
-from app.api.routes.impact import router as impact_router
-from app.api.routes.rag import router as rag_router
-from app.api.routes.search import router as search_router
+from app.documents.router import router as documents_router
+from app.impact.router import router as impact_router
+from app.rag.router import router as rag_router
+from app.search.router import router as search_router
 
-app = FastAPI(
-    title="RegIntel API",
-    root_path="/api",
-)
+app = FastAPI(title="Enterprise Regulatory Intelligence")
 
-cors_origins_env = os.getenv("CORS_ORIGINS", "")
-allow_origins = [
+# CORS origins - includes local dev and Vercel production
+allowed_origins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    *[origin.strip() for origin in cors_origins_env.split(",") if origin.strip()],
 ]
+# Allow additional origins from environment variable (comma-separated)
+extra_origins = os.getenv("CORS_ORIGINS", "")
+if extra_origins:
+    allowed_origins.extend([o.strip() for o in extra_origins.split(",") if o.strip()])
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allow_origins,
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-app.include_router(documents_router, prefix="/api")
-app.include_router(search_router, prefix="/api")
-app.include_router(rag_router, prefix="/api")
-app.include_router(impact_router, prefix="/api")
+app.include_router(documents_router)
+app.include_router(search_router)
+app.include_router(rag_router)
+app.include_router(impact_router)
 
 
 @app.get("/health")
-@app.get("/api/health")
-def health_check():
+def health_check() -> dict[str, str]:
     return {"status": "ok"}
-
 
 
