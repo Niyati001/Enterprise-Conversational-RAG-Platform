@@ -1,323 +1,321 @@
-# RegIntel — Enterprise Regulatory Intelligence & Conversational RAG Platform
+<div align="center">
 
-**Multi-tenant regulatory change intelligence with auditable impact analysis, hybrid retrieval, and conversational RAG — built for compliance teams.**
+<img src="docs/assets/hero.svg" alt="RegIntel: a new regulation comes in, a cited and reviewable impact assessment comes out" width="100%">
+
+<br>
+
+[![Live demo](https://img.shields.io/badge/Live_demo-regintel1.vercel.app-6366F1?style=for-the-badge&logo=vercel&logoColor=white)](https://regintel1.vercel.app)
+
+[![CI](https://github.com/Niyati001/Enterprise-Conversational-RAG-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Niyati001/Enterprise-Conversational-RAG-Platform/actions)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+![pgvector](https://img.shields.io/badge/pgvector-HNSW-6366F1?style=for-the-badge)
+![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+**[Live demo](https://regintel1.vercel.app)** &nbsp;•&nbsp; **[The problem](#the-problem)** &nbsp;•&nbsp; **[What it does](#what-it-does)** &nbsp;•&nbsp; **[How it works](#how-it-works)** &nbsp;•&nbsp; **[Where it stands](#where-it-stands)** &nbsp;•&nbsp; **[Quickstart](#quickstart)**
+
+</div>
+
+<br>
+
+> [!NOTE]
+> **Working prototype, built in the open.** The retrieval backend, the citation validator and the review workbench are real and tested. There is no authentication yet, and no quality metrics have been recorded yet. [Where it stands](#where-it-stands) lists exactly what is done and what is not.
+
+<br>
+
+<div align="center">
+
+<img src="docs/assets/demo.gif" alt="Screen recording of the live app: switching from Tenant A, which has two regulatory changes, to Tenant B, which has none, and back" width="92%">
+
+<sub>The live app. Switching tenant changes which regulatory changes you can see.</sub>
+
+</div>
 
 ---
 
-## Hero Pitch
+## The problem
 
-RegIntel solves the core problem of **regulatory change management at enterprise scale**: when a regulation amends (e.g., Basel III, GDPR, KYC/AML rules), compliance teams must rapidly identify which internal policies are affected, assess impact, document review decisions, and maintain a full audit trail — all while enforcing strict tenant isolation.
+When a regulator amends a rule, a compliance team has to answer four questions, usually by hand and across scattered documents:
 
-**What RegIntel delivers:**
+1. **What actually changed?**
+2. **Which of our internal policies does it touch?**
+3. **Who needs to act, and who signs off?**
+4. **Can we prove all of that later?**
 
-| Capability | Description |
-|------------|-------------|
-| **Regulatory Change Ingestion** | Upload amended regulations; extract clause-level changes (old vs. new text) with version tracking |
-| **Automated Impact Analysis** | Hybrid search (FTS + pgvector + RRF) matches regulatory clauses against internal policy corpus; produces findings with confidence scores |
-| **Review Workspace** | Side-by-side / unified diff viewer; confirm/dismiss findings with audit trail; filter by status, confidence, regulation |
-| **Audit Timeline** | Immutable event log (confirm, dismiss, diff-generated, analysis-started/failed) with actor, timestamp, before/after context |
-| **Conversational RAG** | Sync + streaming (SSE) endpoints for grounded Q&A over tenant-scoped documents with citations |
-| **Multi-Tenant Isolation** | PostgreSQL Row-Level Security (RLS) enforced at DB level; `app.current_tenant_id` GUC via `set_config()`; fail-closed by default |
+RegIntel is a prototype of that workflow for **RBI KYC directions** and NBFC compliance teams. The system does the reading, comparing and linking. A person makes every decision.
+
+<div align="center">
+<img src="docs/assets/workflow.svg" alt="Workflow: new circular, clause diff, impact mapping, human review, audit trail" width="100%">
+</div>
 
 ---
 
-## Architecture
+## What it does
 
-```mermaid
-flowchart TB
-    subgraph FE[Frontend — Next.js 14 / React 18 / Vercel]
-        UI[Impact Review UI<br/>Search & RAG Chat<br/>Admin Dashboard]
-    end
+<table>
+<tr>
+<td width="62%">
+<img src="docs/assets/screenshots/impact-review.png" alt="Impact Review workbench with a queue of amendments, a clause list with confidence levels, and an audit timeline">
+</td>
+<td width="38%" valign="top">
 
-    subgraph BE[Backend — FastAPI / Python 3.11 / Vercel]
-        API[FastAPI App<br/>/api prefix + root]
-        DOC[Documents<br/>Upload / Dedupe / Outbox]
-        SRCH[Search<br/>FTS / Vector / Hybrid]
-        RAG[RAG Ask<br/>Sync + Streaming SSE]
-        IMP[Impact<br/>Changes / Findings / Audit / Diff]
-    end
+### Review a regulatory change
 
-    subgraph DB[Neon PostgreSQL 16 + pgvector 0.7]
-        RLS[(RLS Policies<br/>tenant_id = current_setting)]
-        VEC[HNSW Indexes<br/>cosine similarity]
-        FTS[GIN Indexes<br/>tsvector / websearch_to_tsquery]
-        TABLES[regulatory_changes<br/>impact_findings<br/>audit_events<br/>documents/versions/chunks<br/>clauses]
-    end
+A three-pane workbench: the queue of amendments, the clauses each one changes, and the policy impacts with a confidence level on every item.
 
-    subgraph ING[Ingest Worker — Background / Serverless]
-        EXT[Text Extraction<br/>pdfminer / marker]
-        CHNK[Semantic Chunking<br/>clause-aware]
-        EMB[Deterministic Embeddings<br/>SHAKE-256 / local model]
-        IDX[Index Refresh<br/>pgvector + tsvector]
-    end
+A reviewer **confirms or dismisses** each impact, and every action lands in an audit timeline with the document versions it was based on.
 
-    subgraph STORE[Object Storage — MinIO / S3]
-        OBJ[(Raw Documents<br/>Versioned by content hash)]
-    end
+<sub>Screenshot: the built-in demo dataset based on the RBI KYC Master Direction.</sub>
 
-    UI -->|HTTPS| API
-    API -->|SQLAlchemy sync| DB
-    DOC --> OBJ
-    ING --> OBJ
-    ING --> DB
-    SRCH -.->|RRF k=60| VEC
-    SRCH -.->|ts_rank| FTS
+</td>
+</tr>
+</table>
+
+### Tenants stay separate
+
+Every query is scoped to a tenant. Switch the tenant selector and the regulatory changes, search results and answers switch with it.
+
+<img src="docs/assets/screenshots/tenant-isolation.png" alt="Side by side comparison: Tenant A shows two regulatory changes, Tenant B shows none" width="100%">
+
+### Fabricated citations get caught
+
+An answer is only as trustworthy as its sources. A citation validator checks the citations in an answer against the sources that were actually retrieved, and reports how many are valid. The test suite covers answers where every citation is valid, answers that mix valid and hallucinated citations, and answers with no citations at all.
+
+<img src="docs/assets/screenshots/citation-tests.png" alt="Pytest output: three citation validator tests passing" width="82%">
+
+### Ask the corpus and inspect retrieval
+
+Ask in plain language and get a **streamed answer with numbered citations**. If nothing relevant is retrieved, the system says so instead of guessing. A search inspector runs the same query in **full-text, vector or hybrid** mode, so the retrieval layer can be compared, not just trusted.
+
+---
+
+## How it works
+
+<div align="center">
+<img src="docs/assets/architecture.svg" alt="Architecture: Next.js workbench, FastAPI backend, ingestion, retrieval and grounded answers, impact review, PostgreSQL with pgvector and S3-compatible storage" width="100%">
+</div>
+
+<br>
+
+**Hybrid retrieval.** PostgreSQL full-text search (`tsvector` with a GIN index) and pgvector (HNSW, cosine, 384 dimensions) each produce a ranking. They are merged with Reciprocal Rank Fusion, which needs no weights to tune:
+
+```
+score(chunk) = sum over rankings of 1 / (60 + rank(chunk))
 ```
 
-**Key architectural decisions:**
+**Reliable ingestion.** Every upload is hashed with SHA-256 and deduplicated per tenant. The upload writes an outbox event in the same transaction, and a worker parses clauses, chunks the text and embeds it. Uploading the same file twice does not create a second copy.
 
-- **Sync SQLAlchemy + FastAPI** — no async complexity; works on Vercel Python runtime
-- **RLS at DB layer** — tenant isolation enforced even if app bugs; `FORCE ROW LEVEL SECURITY` on all tenant-scoped tables
-- **Custom GUC `app.current_tenant_id`** — session-scoped via `set_config('app.current_tenant_id', tenant_id, false)`; policies read via `current_setting('app.current_tenant_id')::uuid`
-- **Deterministic embeddings** — SHAKE-256 for CI/CD reproducibility; swap to hosted models (OpenAI, Cohere) via `EMBEDDING_PROVIDER`
-- **Reciprocal Rank Fusion (RRF, k=60)** — combines FTS (`ts_rank_cd`) + vector (`embedding <=> query`) scores without weight tuning
-- **Outbox pattern** — document upload emits `document.uploaded` event for async ingest worker
+**Grounded answers.** The prompt contains only retrieved, numbered chunks. The answer streams over server-sent events (`citations`, then `token`, then `done`).
 
----
+**Tenant scoping.** Every query is filtered by tenant, and isolation is covered by tests in `tests/unit/test_rls_isolation.py`. <!-- TODO: if migrations enable Postgres row-level security and the app connects as a non-superuser role, say so here. -->
 
-## Key Features
+<details>
+<summary><b>Code map generated from the repository</b></summary>
+<br>
 
-### 1. Multi-Tenant Isolation (PostgreSQL RLS)
-- `ALTER TABLE ... ENABLE ROW LEVEL SECURITY; ALTER TABLE ... FORCE ROW LEVEL SECURITY;`
-- Policies: `USING (tenant_id = current_setting('app.current_tenant_id')::uuid)` + `WITH CHECK` on INSERT/UPDATE
-- **Adversarial test suite** (15 tests): cross-tenant SELECT/INSERT/UPDATE/JOIN isolation, fail-closed behavior, service-layer integration
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/code-map-dark.png">
+  <img src="docs/assets/code-map-light.png" alt="Module level code map of the repository" width="100%">
+</picture>
 
-### 2. Hybrid / FTS / Vector Search
-| Mode | Implementation | Use Case |
-|------|----------------|----------|
-| `fts` | `websearch_to_tsquery` + `ts_rank_cd` + GIN index | Exact legal refs, phrase matching |
-| `vector` | `pgvector` HNSW (`ivfflat` fallback) + cosine | Semantic paraphrase, concept search |
-| `hybrid` | RRF (k=60) over both result sets | Default; best recall across query types |
-
-### 3. Regulatory Change & Impact Review Workspace
-- **Change registry**: `amendment_id` (unique per tenant), `version_from/to`, `effective_date`, affected clauses (JSON array)
-- **Impact findings**: regulatory clause ↔ policy clause mapping with `rationale`, `confidence_score`, `status` (pending/confirmed/dismissed/partially-dismissed)
-- **Clause diff**: Side-by-side + unified diff lines (`added`/`removed`/`unchanged`) with line numbers
-- **Audit timeline**: Immutable events linked to change/finding; `actor_name`, `action`, `details`, `meta` (JSON)
-
-### 4. RAG Q&A (Sync + Streaming)
-- `POST /api/ask` → `AskResponse { answer, citations[], insufficient_evidence }`
-- `POST /api/ask/stream` → SSE events: `citations`, `token` (streaming), `done`, `error`
-- Grounded prompt with numbered context chunks; citations include `chunk_id`, `title`, `clause_path`, `snippet`, `score`
-- `insufficient_evidence` flag when no chunks exceed threshold
+</details>
 
 ---
 
-## API Endpoints
+## Principles
 
-All endpoints mounted at **`/api`** (Vercel) **and** root (local dev). `tenant_id` passed as query param (UUID) on all routes.
-
-### Documents
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/documents/upload` | Multipart upload; deduplicates by SHA-256 content hash; returns `version_id`, `document_id`, `deduplicated` bool |
-
-### Search
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/search` | Hybrid/FTS/Vector search; params: `q`, `limit` (1-50), `offset`, `doc_type`, `version_id`, `mode` (fts\|vector\|hybrid) |
-
-### RAG
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/ask` | Sync grounded Q&A; body: `AskRequest { tenant_id, question, limit?, doc_type?, version_id?, mode?, stream:false }` |
-| `POST` | `/api/ask/stream` | Streaming SSE; same body with `stream:true` |
-
-### Impact — Regulatory Changes
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/impact/changes` | Create change; body: `RegulatoryChangeCreate { amendment_id, version_from, version_to, effective_date, title, description?, source_url?, source_document_id?, affected_clauses[] }` |
-| `GET` | `/api/impact/changes` | List with pagination; query: `status?`, `page`, `page_size` |
-| `GET` | `/api/impact/changes/{change_id}` | Get single change with affected clauses |
-| `PATCH` | `/api/impact/changes/{change_id}` | Update status, affected_clauses, error_message |
-
-### Impact — Analysis
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/impact/analyze` | Run impact analysis; body: `ImpactAnalyzeRequest { regulatory_change_id, search_mode, top_k, confidence_threshold, force_reanalyze }` |
-
-### Impact — Findings
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/impact/findings` | List findings; filters: `regulatory_change_id?`, `status?`, `confidence?`, pagination |
-| `GET` | `/api/impact/findings/{finding_id}` | Get single finding |
-| `POST` | `/api/impact/findings/{finding_id}/review` | Confirm/dismiss; body: `ReviewActionRequest { action: confirm\|dismiss, review_notes?, actor_name? }` |
-| `PATCH` | `/api/impact/findings/{finding_id}` | Update status / review_notes |
-
-### Impact — Clause Diff
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/impact/changes/{change_id}/clauses/{clause_id}/diff` | Side-by-side / unified diff lines for a clause |
-
-### Impact — Audit Events
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/impact/audit` | List audit events; filters: `regulatory_change_id?`, `impact_finding_id?`, pagination |
-| `GET` | `/api/impact/audit/{event_id}` | Get single audit event |
-
-### Health
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/health` / `/api/health` | `{ "status": "ok" }` |
+| Principle | How it shows up |
+|---|---|
+| **A person decides** | Findings are proposals. A reviewer confirms or dismisses each one, and nothing declares an organisation compliant. |
+| **Same input, same result** | Content hashing, per-tenant deduplication and an outbox keep ingestion repeatable. |
+| **Tenants never mix** | Tenant-scoped queries on every read, with isolation tests in the suite. |
+| **Check the sources** | A validator compares an answer's citations with what was retrieved. The answer path refuses when retrieval returns nothing. |
+| **No invented numbers** | No accuracy or recall figure appears in this repository until it comes from a recorded evaluation run. |
 
 ---
 
-## Local Setup
+## Where it stands
 
-### Prerequisites
-- Python 3.11+
-- Node.js 20+ (for frontend)
-- PostgreSQL 16 + pgvector (or Neon cloud)
-- MinIO / S3-compatible storage
-- Redis (optional, for caching)
+<div align="center">
+<img src="docs/assets/roadmap.svg" alt="Roadmap: working now, next, later" width="100%">
+</div>
 
-### Backend
+<br>
+
+| Area | State | Notes |
+|---|---|---|
+| Live deployment | ✅ Working | Frontend on Vercel at [regintel1.vercel.app](https://regintel1.vercel.app) |
+| Upload, dedup, MinIO storage, outbox | ✅ Working | SHA-256 per tenant |
+| Ingestion worker | ✅ Working locally | No retries or dead-letter queue yet |
+| Hybrid search | ✅ Working | `fts`, `vector`, `hybrid` modes, RRF k=60 |
+| Streaming grounded answers | ✅ Working | Refuses when nothing is retrieved |
+| Citation validator | ✅ Built and unit tested | Reports a validity rate for an answer's citations <!-- TODO: confirm the validator runs inside /ask and /ask/stream, and say so here --> |
+| Impact review backend | ✅ Working | Regulatory changes, clause diff, review actions, audit events |
+| Impact Review UI | 🟡 Partly demo data | Reads changes from the API. The detailed diff and impact cards in the screenshot come from a built-in demo dataset. Changes created live so far have no clauses yet |
+| Tenant isolation tests | ✅ Present | `tests/unit/test_rls_isolation.py` |
+| Audit timeline per tenant | 🟡 Known issue | After switching tenant, the timeline still shows the previous tenant's entry |
+| Authentication and roles | ⬜ Not built | `tenant_id` is currently a request parameter, so do not rely on the tenant selector as a security boundary |
+| Real embeddings | ⬜ Not default | The `local` provider is a deterministic hash stub for CI. It is not semantic, so vector results with it are not meaningful |
+| Live RBI amendment ingestion | ⬜ Not built | Clause diffs are seeded, not computed from real circulars |
+
+> [!WARNING]
+> Until authentication exists, treat the tenant selector as a demo control, not a security boundary.
+
+---
+
+## How it will be measured
+
+Quality claims wait for evidence. The evaluation plan:
+
+- **Retrieval:** labelled queries with Recall@k, MRR and NDCG@k, compared against full-text-only and vector-only baselines.
+- **Citations:** structural validity (does the cited chunk exist, was it retrieved for this answer, is the user allowed to see it) reported separately from faithfulness of each claim, which is sampled and reviewed.
+- **Regulatory impact:** a backtest on real historical RBI KYC amendments. The corpus is rebuilt as it stood before each amendment, expected impacts are labelled by hand before the system runs, and the sample size is reported with the result.
+
+| Metric | Result |
+|---|---|
+| Retrieval Recall@k and MRR | Not yet measured |
+| Citation validity on real answers | Not yet measured |
+| Impact mapping precision and recall | Not yet measured |
+| Cross-tenant leakage tests | Not yet measured |
+
+This table fills in as runs are recorded. The full design is in [`PROJECT_SPEC.md`](PROJECT_SPEC.md).
+
+---
+
+## Quickstart
+
+<details open>
+<summary><b>Backend</b></summary>
+
 ```bash
+# from the repository root: Postgres with pgvector, and MinIO
+docker compose up -d
+
 cd backend
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp ../.env.example .env              # then edit values
 
-# Create virtual env
-python -m venv .venv && source .venv/bin/activate  # Windows: .venv\Scripts\activate
-
-# Install deps
-pip install -e ".[dev]"
-
-# Configure environment
-cp .env.example .env
-# Edit .env — set DATABASE_URL (Neon) or POSTGRES_* components
-
-# Run migrations (creates tables, RLS policies, indexes)
 alembic upgrade head
-
-# Start dev server
 uvicorn app.main:app --reload --port 8000
+curl http://localhost:8000/health    # {"status":"ok"}
 ```
 
-### Frontend
+Run the ingestion worker in a second terminal:
+
+```bash
+python -m app.workers.ingest_worker
+```
+
+Key settings in `.env`:
+
+```
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/regintel
+MINIO_ENDPOINT=localhost:9000
+EMBEDDING_PROVIDER=local     # CI stub, not semantic. Use a real provider for meaningful vector search
+LLM_PROVIDER=local           # echo provider for tests
+```
+
+Checks:
+
+```bash
+pytest tests/ -v
+ruff check app tests
+mypy app tests
+```
+
+</details>
+
+<details open>
+<summary><b>Frontend</b></summary>
+
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local
-# Set NEXT_PUBLIC_API_URL=http://localhost:8000
+echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
 npm run dev
 ```
 
-### Environment Variables (backend/.env)
+Open http://localhost:3000. The app opens on **Impact Review**.
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes* | Full Neon/Postgres DSN: `postgresql+psycopg://user:pass@host:port/db?sslmode=require` |
-| `POSTGRES_*` | If no DATABASE_URL | Individual components (db, user, pass, host, port) |
-| `REDIS_HOST`, `REDIS_PORT` | No | Redis for caching |
-| `MINIO_ENDPOINT`, `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_BUCKET` | Yes | S3-compatible storage |
-| `EMBEDDING_DIM` | No | Default 384 (local model) |
-| `EMBEDDING_PROVIDER` | No | `local` \| `openai` \| `cohere` |
-| `LLM_PROVIDER` | No | `local` \| `openai` \| `anthropic` |
-| `CORS_ORIGINS` | No | Comma-separated production origins (e.g., `https://app.example.com`) |
+On Windows, if the project path contains `&`, run Next directly: `node node_modules\next\dist\bin\next dev`.
 
-> `DATABASE_URL` takes precedence over `POSTGRES_*` components.
+</details>
+
+<details>
+<summary><b>API reference</b></summary>
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Health check |
+| `GET` | `/search` | Params: `tenant_id`, `q`, `limit`, `offset`, `doc_type`, `version_id`, `mode` (`fts`, `vector`, `hybrid`) |
+| `POST` | `/ask` | Grounded answer with `citations[]` and `insufficient_evidence` |
+| `POST` | `/ask/stream` | Same, streamed as `citations`, `token`, `done` or `error` events |
+| `POST` | `/documents/upload` | Multipart: `tenant_id`, `title`, `doc_type`, `file`. Returns `version_id`, `content_hash`, `deduplicated`, `status` |
+
+<!-- TODO: add the impact review endpoints from backend/app/impact/router.py -->
+
+Interactive docs are served at `/docs` when the API is running.
+
+</details>
 
 ---
 
-## Vercel Deployment
+## Decisions and trade-offs
 
-### Repository Structure
+| Decision | Reasoning |
+|---|---|
+| Reciprocal Rank Fusion over a weighted score sum | No weight to tune, and it holds up when lexical and vector scores sit on different scales |
+| PostgreSQL with pgvector instead of a separate vector database | One store for relational data, full-text and vectors, which also makes tenant filtering a SQL concern. Index performance has not been benchmarked here yet |
+| Full-text search described as lexical search, not BM25 | Postgres ranks differently from BM25, so the claim stays accurate |
+| Server-sent events instead of WebSockets | A one-way token stream works through ordinary proxies |
+| Deterministic hash embeddings for CI | Tests run without API keys and are reproducible. They say nothing about search quality |
+| Impact Review as the default screen | Compliance work is review, confirm, record. It is not ask and answer |
+| Modular monolith, not microservices | One deployable unit is the right size for this stage |
+
+Architecture decision records live in [`docs/adr`](docs/adr).
+
+---
+
+<details>
+<summary><b>Project layout</b></summary>
+
 ```
-enterprise-regulatory-intelligence/
-├── vercel.json          # Root config: routes /api/* → backend service
-├── backend/
-│   ├── vercel.json      # @vercel/python builder
-│   └── ...
-└── frontend/
-    └── vercel.json      # Next.js config
-```
-
-### Deploy Steps
-1. **Push to GitHub** (main branch)
-2. **Import in Vercel** → select repo → **Monorepo** (root directory)
-3. **Configure two services:**
-   - **Frontend**: Framework = Next.js, Root = `frontend`
-   - **Backend**: Framework = Other, Root = `backend`, Build Command = `pip install -e .`, Output = `app.main:app`
-4. **Add Environment Variables** (Project Settings → Environment Variables):
-   - `DATABASE_URL` (Neon connection string with `sslmode=require`)
-   - `CORS_ORIGINS` = `https://your-frontend.vercel.app`
-   - `MINIO_*` / `REDIS_*` / `EMBEDDING_*` / `LLM_*`
-5. **Deploy** — Vercel builds both services; rewrites route `/api/*` to backend
-
-### Vercel-Specific Notes
-- **Python runtime**: `@vercel/python` uses `requirements.txt` or `pyproject.toml`; max 50MB bundle
-- **Serverless functions**: 10s timeout (Hobby), 60s (Pro); long-running ingest should use background worker (separate service or cron)
-- **Database connections**: Neon serverless scales to zero; use connection pooling (`pgbouncer` via Neon) for production
-- **CORS**: Backend allows `https://regintel1*.vercel.app` via regex + `CORS_ORIGINS`
-
----
-
-## Evaluation Harness
-
-Retrieval quality measured on golden RBI KYC dataset (12 queries, 3 categories):
-
-```bash
-cd backend
-python -m evals.eval_retrieval
-```
-
-| Mode | Recall@3 | Recall@5 | MRR | Avg Latency |
-|------|----------|----------|-----|-------------|
-| fts   | 8.33% | 8.33% | 0.083 | 8.9ms |
-| vector | 0.00% | 0.00% | 0.000 | 66.7ms |
-| hybrid | 8.33% | 8.33% | 0.083 | 64.4ms |
-
-> Deterministic SHAKE-256 embeddings ensure reproducible CI/CD benchmarks.
-
----
-
-## Screenshots (Placeholder)
-
-| View | Description |
-|------|-------------|
-| **Impact Review Hero** | Split pane: regulatory change tree (left) → clause diff + findings table (right) |
-| **Search/Hybrid View** | Query bar with mode toggle; results cards showing snippet, score, clause path, doc type |
-| **RAG Ask View** | Chat interface with streaming tokens; citation panel expands on hover |
-
-> Add PNG/GIF files to `docs/screenshots/` and reference here.
-
----
-
-## Demo (30–45s)
-
-| Format | Link |
-|--------|------|
-| GIF | `docs/demo/regintel-demo.gif` |
-| MP4 | `docs/demo/regintel-demo.mp4` |
-
-**Script:**
-1. Upload amended regulation (PDF) → auto-extract clauses
-2. Run impact analysis → findings appear with confidence badges
-3. Open clause diff → side-by-side old vs. new
-4. Confirm finding → audit event logged instantly
-5. Ask RAG question → grounded answer with citations
-
----
-
-## Testing & Quality Gates
-
-```bash
-# Backend
-cd backend
-python -m pytest tests/ -v          # 53 tests (RLS isolation, search, RAG, impact)
-python -m ruff check app/           # Lint
-python -m mypy app/                 # Type check (strict)
-
-# Frontend
-cd frontend
-npm run lint
-npm run typecheck
+backend/
+  app/
+    core/         config, database sessions, object storage
+    documents/    upload, parser, models
+    search/       full-text, vector, RRF, embeddings, router
+    rag/          LLM provider interface, ask and stream, citation validator
+    impact/       regulatory changes, findings, clause diff, review, audit events
+    workers/      ingestion worker
+  migrations/     Alembic
+  tests/
+frontend/
+  src/
+    app/          Next.js app router
+    components/   Impact Review, Chat, Search, evidence drawer, UI kit
+    hooks/        health check, hydration-safe localStorage
+    lib/          API client (SSE parser), types, demo seed data
+docs/
+  adr/            architecture decision records
+  assets/         README images
+.github/workflows/
 ```
 
-**CI Pipeline** (GitHub Actions):
-- `mypy` (strict) → `ruff` → `pytest` → build frontend → deploy preview
+</details>
 
 ---
 
-## License
+<div align="center">
 
-Proprietary — Internal Use Only.
+**Work in compliance or regulatory operations?** I'd value 15 minutes of your view on how circulars are handled today. Open an issue or reach out through my [GitHub profile](https://github.com/Niyati001).
+
+Built by **Niyati Gupta** &nbsp;•&nbsp; MIT licensed
+
+</div>

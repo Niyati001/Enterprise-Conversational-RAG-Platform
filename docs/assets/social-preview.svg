@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t d">
+<title id="t">RegIntel</title>
+<desc id="d">Social preview for the RegIntel repository.</desc>
+
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0b0c15"/><stop offset="1" stop-color="#11122a"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#6366f1" stop-opacity="0.34"/>
+    <stop offset="1" stop-color="#6366f1" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="ledger" width="40" height="32" patternUnits="userSpaceOnUse">
+    <path d="M0 31.5H40" stroke="#6366f1" stroke-opacity="0.08"/>
+  </pattern>
+  <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#818cf8"/><stop offset="1" stop-color="#4338ca"/>
+  </linearGradient>
+</defs>
+<rect x="0" y="0" width="1280" height="640" rx="28" fill="url(#bg)" stroke="#2b2f55" stroke-width="1.5" />
+<rect x="0" y="0" width="1280" height="640" rx="28" fill="url(#ledger)" />
+<line x1="48" y1="14" x2="48" y2="626" stroke="#e5484d" stroke-opacity="0.2"/>
+<circle cx="940" cy="300" r="420" fill="url(#glow)"/><rect x="80" y="90" width="72" height="72" rx="14" fill="url(#mark)" /><text x="116.0" y="143.28" font-family="Georgia, 'Times New Roman', 'DejaVu Serif', serif" font-size="44.64" font-weight="700" fill="#ffffff" text-anchor="middle" >§</text><text x="80" y="300" font-family="Georgia, 'Times New Roman', 'DejaVu Serif', serif" font-size="132" font-weight="700" fill="#ffffff" text-anchor="start" >RegIntel</text><text x="80" y="372" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="36" font-weight="600" fill="#e8eaf6" text-anchor="start" >Regulatory change intelligence</text><text x="80" y="420" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="36" font-weight="600" fill="#a5b4fc" text-anchor="start" >A person signs off every finding.</text><rect x="80" y="520" width="104" height="34" rx="17" fill="#141629" stroke="#2b2f55" stroke-width="1.2" /><text x="132.0" y="542" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="500" fill="#e8eaf6" text-anchor="middle" >FastAPI</text><rect x="196" y="520" width="104" height="34" rx="17" fill="#141629" stroke="#2b2f55" stroke-width="1.2" /><text x="248.0" y="542" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="500" fill="#e8eaf6" text-anchor="middle" >Next.js</text><rect x="312" y="520" width="253" height="34" rx="17" fill="#141629" stroke="#2b2f55" stroke-width="1.2" /><text x="438.5" y="542" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="500" fill="#e8eaf6" text-anchor="middle" >PostgreSQL + pgvector</text><rect x="577" y="520" width="136" height="34" rx="17" fill="#141629" stroke="#2b2f55" stroke-width="1.2" /><text x="645.0" y="542" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="500" fill="#e8eaf6" text-anchor="middle" >Hybrid RRF</text><g transform="rotate(-1.5 975 230)"><rect x="740" y="110" width="470" height="236" rx="14" fill="#eef0f8" stroke="#c7cbe6" stroke-width="1.5" />
+<rect x="740" y="110" width="470" height="44" rx="14" fill="#dfe2f3" />
+<rect x="740" y="140" width="470" height="14" fill="#dfe2f3"/>
+<text x="762" y="139" font-family="'DejaVu Sans Mono', monospace" font-size="17" font-weight="700" fill="#2b2f55" text-anchor="start" >Clause 16(a)</text>
+<rect x="1098" y="121" width="90" height="24" rx="12" fill="#ffffff" stroke="#c7cbe6" stroke-width="1" />
+<text x="1143" y="138" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#5b6090" text-anchor="middle" >amended</text>
+<text x="762" y="187" font-family="'DejaVu Sans Mono', monospace" font-size="17" font-weight="400" fill="#3a3f66" text-anchor="start" xml:space="preserve" textLength="377" lengthAdjust="spacingAndGlyphs">  The regulated entity shall complete</text>
+<text x="762" y="225" font-family="'DejaVu Sans Mono', monospace" font-size="17" font-weight="400" fill="#3a3f66" text-anchor="start" xml:space="preserve" textLength="235" lengthAdjust="spacingAndGlyphs">  customer verification</text>
+<rect x="740" y="238" width="470" height="38" rx="0" fill="#fde9ea" />
+<text x="762" y="263" font-family="'DejaVu Sans Mono', monospace" font-size="17" font-weight="400" fill="#a3181c" text-anchor="start" textLength="357" lengthAdjust="spacingAndGlyphs">- within 30 days of account opening</text>
+<line x1="782" y1="258" x2="1119" y2="258" stroke="#a3181c" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="337" stroke-dashoffset="0"></line>
+<rect x="740" y="276" width="470" height="38" rx="0" fill="#e2f5ea" /><text x="762" y="301" font-family="'DejaVu Sans Mono', monospace" font-size="17" font-weight="600" fill="#11693f" text-anchor="start" textLength="357" lengthAdjust="spacingAndGlyphs">+ within 15 days of account opening</text></g><rect x="790" y="340" width="420" height="124" rx="14" fill="#1b1e38" stroke="#6366f1" stroke-width="1.5" />
+<text x="812" y="378" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="700" fill="#e8eaf6" text-anchor="start" >Customer onboarding policy</text>
+<text x="812" y="403" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="400" fill="#8b90b8" text-anchor="start" >Section 4.2 may need updating</text>
+<rect x="812" y="420" width="126" height="30" rx="15" fill="#f5a524" fill-opacity="0.16" stroke="#f5a524" stroke-width="1.2"/><text x="875" y="440" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#f5a524" text-anchor="middle" >Needs review</text>
+<rect x="1006" y="418" width="88" height="34" rx="9" fill="#6366f1" />
+<text x="1050" y="440" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" >Confirm</text>
+<rect x="1102" y="418" width="88" height="34" rx="9" fill="none" stroke="#2b2f55" stroke-width="1.5" />
+<text x="1146" y="440" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#8b90b8" text-anchor="middle" >Dismiss</text><text x="1210" y="490" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="400" fill="#8b90b8" text-anchor="end" >Illustrative example, not a real circular</text></svg>

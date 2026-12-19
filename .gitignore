@@ -31,3 +31,5 @@ logs/
 *.log
 
 PROJECT_SPEC.md
+.vercel
+.env*

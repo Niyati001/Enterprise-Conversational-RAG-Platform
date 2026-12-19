@@ -1,0 +1,12 @@
+{"id": "q01", "query": "What is the periodic KYC updation timeline for high-risk customers?", "expected_keywords": ["high-risk", "two years"], "notes": "Periodic updation frequency"}
+{"id": "q02", "query": "What is the periodic KYC updation timeline for medium-risk customers?", "expected_keywords": ["medium-risk", "eight years"], "notes": "Periodic updation frequency"}
+{"id": "q03", "query": "What is the periodic KYC updation timeline for low-risk customers?", "expected_keywords": ["low-risk", "ten years"], "notes": "Periodic updation frequency"}
+{"id": "q04", "query": "What are the V-CIP liveness detection requirements?", "expected_keywords": ["liveness", "v-cip"], "notes": "Video-based CIP security"}
+{"id": "q05", "query": "How long must V-CIP audit logs and recordings be retained?", "expected_keywords": ["retention", "years"], "notes": "Record keeping"}
+{"id": "q06", "query": "Is geo-tagging required during V-CIP?", "expected_keywords": ["geo-tagging", "india"], "notes": "Location verification"}
+{"id": "q07", "query": "What is the beneficial ownership threshold for companies?", "expected_keywords": ["beneficial", "10"], "notes": "UBO threshold"}
+{"id": "q08", "query": "What is the beneficial ownership threshold for trusts?", "expected_keywords": ["trust", "beneficial"], "notes": "UBO threshold"}
+{"id": "q09", "query": "What is a Central KYC Records Registry (CKYCR)?", "expected_keywords": ["ckycr", "central kyc"], "notes": "Registry requirement"}
+{"id": "q10", "query": "What constitutes an Officially Valid Document (OVD)?", "expected_keywords": ["passport", "aadhaar"], "notes": "Identity verification"}
+{"id": "q11", "query": "When must suspicious transactions be reported to FIU-IND?", "expected_keywords": ["fiu-ind", "suspicious"], "notes": "AML reporting"}
+{"id": "q12", "query": "Can non-face-to-face onboarding be done via Aadhaar OTP?", "expected_keywords": ["otp", "aadhaar"], "notes": "e-KYC onboarding"}
