@@ -23,12 +23,17 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U regintel_app -d regintel"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
 
     env:
+      POSTGRES_USER: regintel_app
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: regintel
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
       DATABASE_URL: postgresql+psycopg://regintel_app:password@localhost:5432/regintel
 
     steps:
