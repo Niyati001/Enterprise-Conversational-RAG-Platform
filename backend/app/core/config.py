@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     embedding_dim: int = 384
     embedding_provider: str = "local"
     llm_provider: str = "local"
+    llm_provider: str = "local"  
+    llm_api_key: str = ""
+    llm_model: str = "gpt-4o-mini"
+    llm_base_url: str = ""  
 
     @property
     def effective_database_url(self) -> str:
