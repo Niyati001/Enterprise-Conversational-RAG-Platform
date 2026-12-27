@@ -16,9 +16,15 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-database_url = os.getenv("DATABASE_URL") or settings.database_url
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+configured_url = config.get_main_option("sqlalchemy.url")
+placeholder_url = "driver://user:pass@localhost/dbname"
+
+if configured_url and configured_url != placeholder_url:
+    database_url = configured_url
+else:
+    database_url = os.getenv("DATABASE_URL") or settings.effective_database_url
+
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
