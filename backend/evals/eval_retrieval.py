@@ -47,7 +47,7 @@ def get_test_db_session() -> Session:
     """Create a database session for testing (with migrations)."""
     # Use superuser for migrations
     superuser_url = (
-        f"postgresql+psycopg://regintel_app:change_this_local_password"
+        f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
         f"@{settings.postgres_host}:{settings.postgres_port}/regintel_test"
     )
     superuser_engine = create_engine(superuser_url)
@@ -69,7 +69,7 @@ def get_test_db_session() -> Session:
 
     # Use RLS user for evaluation
     test_db_url = (
-        f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
+        f"postgresql+psycopg://regintel_app_rls:{settings.postgres_password}"
         f"@{settings.postgres_host}:{settings.postgres_port}/regintel_test"
     )
     engine = create_engine(test_db_url)

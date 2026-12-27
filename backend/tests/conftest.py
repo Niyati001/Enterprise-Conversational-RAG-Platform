@@ -5,6 +5,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from psycopg import sql
 from sqlalchemy import create_engine, delete, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -34,18 +35,65 @@ def _run_migrations(engine):
 def _get_superuser_engine():
     """Create an engine using the superuser (regintel_app) for DDL operations."""
     superuser_url = (
-        f"postgresql+psycopg://regintel_app:change_this_local_password"
+        f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
         f"@{settings.postgres_host}:{settings.postgres_port}/regintel_test"
     )
     return create_engine(superuser_url)
 
 
+def _ensure_test_database():
+    """Create the test database and RLS role when they do not exist."""
+    admin_url = (
+        f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
+        f"@{settings.postgres_host}:{settings.postgres_port}/{settings.postgres_db}"
+    )
+    admin_engine = create_engine(admin_url, isolation_level="AUTOCOMMIT")
+
+    with admin_engine.connect() as conn:
+        database_exists = conn.execute(
+            text("SELECT 1 FROM pg_database WHERE datname = 'regintel_test'")
+        ).first()
+        role_exists = conn.execute(
+            text("SELECT 1 FROM pg_roles WHERE rolname = 'regintel_app_rls'")
+        ).first()
+
+        raw_conn = conn.connection.driver_connection
+        with raw_conn.cursor() as cursor:
+            if role_exists:
+                cursor.execute(
+                    sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                        sql.Identifier("regintel_app_rls"),
+                        sql.Literal(settings.postgres_password),
+                    )
+                )
+            else:
+                cursor.execute(
+                    sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                        sql.Identifier("regintel_app_rls"),
+                        sql.Literal(settings.postgres_password),
+                    )
+                )
+
+        if not database_exists:
+            raw_conn = conn.connection.driver_connection
+            with raw_conn.cursor() as cursor:
+                cursor.execute(
+                    sql.SQL("CREATE DATABASE {}").format(
+                        sql.Identifier("regintel_test")
+                    )
+                )
+
+    admin_engine.dispose()
+
+
 @pytest.fixture(scope="session")
 def engine():
     """Create engine using the RLS user (regintel_app_rls) for test operations."""
+    _ensure_test_database()
+
     # Construct test database URL using the RLS user from settings
     test_db_url = (
-        f"postgresql+psycopg://{settings.postgres_user}:{settings.postgres_password}"
+        f"postgresql+psycopg://regintel_app_rls:{settings.postgres_password}"
         f"@{settings.postgres_host}:{settings.postgres_port}/regintel_test"
     )
     engine = create_engine(test_db_url)
